@@ -7,57 +7,80 @@ export class VFXManager {
     this.casings = [];
     this.sparks = [];
     this.flashes = [];
+    this.smokes = [];
 
-    // Shared geometries & materials
-    this.tracerGeo = new THREE.CylinderGeometry(0.012, 0.012, 1.8, 6);
+    this.tracerGeo = new THREE.CylinderGeometry(0.011, 0.011, 2.2, 6);
     this.tracerGeo.rotateX(Math.PI / 2);
-    this.tracerMat = new THREE.MeshBasicMaterial({ color: 0xffd27d });
+    this.tracerMat = new THREE.MeshBasicMaterial({ color: 0xffe08a });
+    this.enemyTracerMat = new THREE.MeshBasicMaterial({ color: 0xff4d4d });
 
     this.casingGeo = new THREE.CylinderGeometry(0.006, 0.006, 0.045, 8);
     this.casingGeo.rotateX(Math.PI / 2);
     this.casingMat = new THREE.MeshStandardMaterial({
       color: 0xd9a841,
-      metalness: 0.9,
-      roughness: 0.22
+      metalness: 0.92,
+      roughness: 0.20
     });
 
-    this.sparkGeo = new THREE.BoxGeometry(0.025, 0.025, 0.09);
-    this.sparkMat = new THREE.MeshBasicMaterial({ color: 0xffaa33 });
+    this.sparkGeo = new THREE.BoxGeometry(0.022, 0.022, 0.085);
+    this.sparkMat = new THREE.MeshBasicMaterial({ color: 0xffb347 });
     this.bloodSparkMat = new THREE.MeshBasicMaterial({ color: 0xff3b30 });
 
-    this.flashGeo = new THREE.OctahedronGeometry(0.14, 0);
-    this.flashMat = new THREE.MeshBasicMaterial({
-      color: 0xffc857,
-      transparent: true,
-      opacity: 0.9
-    });
+    this.flashCoreGeo = new THREE.OctahedronGeometry(0.09, 0);
+    this.flashSpikeGeo = new THREE.ConeGeometry(0.055, 0.26, 5);
+    this.flashSpikeGeo.rotateX(Math.PI / 2);
 
-    // Dynamic muzzle flash light
-    this.muzzleLight = new THREE.PointLight(0xffaa44, 0, 12, 2);
+    this.smokeGeo = new THREE.DodecahedronGeometry(0.08, 0);
+
+    this.muzzleLight = new THREE.PointLight(0xffb454, 0, 14, 2);
     this.scene.add(this.muzzleLight);
     this.muzzleLightTimer = 0;
   }
 
-  spawnMuzzleFlash(worldPos) {
+  spawnMuzzleFlash(worldPos, forwardVec) {
     this.muzzleLight.position.copy(worldPos);
-    this.muzzleLight.intensity = 18;
-    this.muzzleLightTimer = 0.045;
+    this.muzzleLight.intensity = 22;
+    this.muzzleLightTimer = 0.05;
 
-    const flash = new THREE.Mesh(this.flashGeo, this.flashMat.clone());
-    flash.position.copy(worldPos);
-    flash.rotation.set(Math.random() * 6, Math.random() * 6, Math.random() * 6);
-    flash.scale.set(1.2, 1.2, 2.2);
-    this.scene.add(flash);
-    this.flashes.push({ mesh: flash, life: 0.045, maxLife: 0.045 });
+    const group = new THREE.Group();
+    group.position.copy(worldPos);
+    if (forwardVec) {
+      group.lookAt(worldPos.clone().add(forwardVec));
+    }
+
+    const coreMat = new THREE.MeshBasicMaterial({ color: 0xfff5d6, transparent: true, opacity: 0.95 });
+    const core = new THREE.Mesh(this.flashCoreGeo, coreMat);
+    group.add(core);
+
+    const spikeMat = new THREE.MeshBasicMaterial({ color: 0xff9f2e, transparent: true, opacity: 0.85 });
+    for (let i = 0; i < 3; i++) {
+      const spike = new THREE.Mesh(this.flashSpikeGeo, spikeMat);
+      spike.rotation.z = (i * Math.PI * 2) / 3 + Math.random() * 0.4;
+      spike.rotation.x = 0.35;
+      spike.position.z = 0.08;
+      group.add(spike);
+    }
+
+    this.scene.add(group);
+    this.flashes.push({ group, coreMat, spikeMat, life: 0.048, maxLife: 0.048 });
+
+    // Muzzle smoke wisp
+    const sMat = new THREE.MeshBasicMaterial({ color: 0x9aa4b2, transparent: true, opacity: 0.28 });
+    const smoke = new THREE.Mesh(this.smokeGeo, sMat);
+    smoke.position.copy(worldPos);
+    this.scene.add(smoke);
+    const vel = forwardVec ? forwardVec.clone().multiplyScalar(1.8) : new THREE.Vector3();
+    vel.y += 0.65;
+    this.smokes.push({ mesh: smoke, mat: sMat, vel, life: 0.45, maxLife: 0.45 });
   }
 
-  spawnTracer(startPos, endPos) {
+  spawnTracer(startPos, endPos, isEnemy = false) {
     const dir = new THREE.Vector3().subVectors(endPos, startPos);
     const totalDist = dir.length();
     if (totalDist < 0.5) return;
     dir.normalize();
 
-    const mesh = new THREE.Mesh(this.tracerGeo, this.tracerMat);
+    const mesh = new THREE.Mesh(this.tracerGeo, isEnemy ? this.enemyTracerMat : this.tracerMat);
     mesh.position.copy(startPos);
     mesh.lookAt(endPos);
     this.scene.add(mesh);
@@ -67,7 +90,7 @@ export class VFXManager {
       dir,
       traveled: 0,
       totalDist,
-      speed: 220
+      speed: isEnemy ? 140 : 250
     });
   }
 
@@ -78,38 +101,38 @@ export class VFXManager {
     this.scene.add(mesh);
 
     const vel = new THREE.Vector3()
-      .addScaledVector(rightVec, 2.4 + Math.random() * 1.1)
-      .addScaledVector(upVec, 2.1 + Math.random() * 0.9)
+      .addScaledVector(rightVec, 2.5 + Math.random() * 1.1)
+      .addScaledVector(upVec, 2.2 + Math.random() * 0.9)
       .addScaledVector(forwardVec, -0.4 + Math.random() * 0.6);
 
     this.casings.push({
       mesh,
       vel,
       angVel: new THREE.Vector3(
-        (Math.random() - 0.5) * 30,
-        (Math.random() - 0.5) * 30,
-        (Math.random() - 0.5) * 30
+        (Math.random() - 0.5) * 32,
+        (Math.random() - 0.5) * 32,
+        (Math.random() - 0.5) * 32
       ),
       life: 3.5
     });
   }
 
   spawnImpactSparks(point, normal, isTarget = false) {
-    const count = isTarget ? 10 : 7;
+    const count = isTarget ? 12 : 8;
     const mat = isTarget ? this.bloodSparkMat : this.sparkMat;
     for (let i = 0; i < count; i++) {
       const mesh = new THREE.Mesh(this.sparkGeo, mat);
       mesh.position.copy(point);
       const vel = normal.clone()
-        .multiplyScalar(2.5 + Math.random() * 4.5)
+        .multiplyScalar(2.6 + Math.random() * 4.8)
         .add(new THREE.Vector3(
-          (Math.random() - 0.5) * 5,
-          (Math.random() - 0.2) * 5,
-          (Math.random() - 0.5) * 5
+          (Math.random() - 0.5) * 5.2,
+          (Math.random() - 0.2) * 5.2,
+          (Math.random() - 0.5) * 5.2
         ));
       mesh.lookAt(point.clone().add(vel));
       this.scene.add(mesh);
-      this.sparks.push({ mesh, vel, life: 0.22 + Math.random() * 0.18 });
+      this.sparks.push({ mesh, vel, life: 0.24 + Math.random() * 0.18 });
     }
   }
 
@@ -123,11 +146,29 @@ export class VFXManager {
       const f = this.flashes[i];
       f.life -= dt;
       if (f.life <= 0) {
-        this.scene.remove(f.mesh);
-        f.mesh.material.dispose();
+        this.scene.remove(f.group);
+        f.coreMat.dispose();
+        f.spikeMat.dispose();
         this.flashes.splice(i, 1);
       } else {
-        f.mesh.material.opacity = f.life / f.maxLife;
+        const a = f.life / f.maxLife;
+        f.coreMat.opacity = a;
+        f.spikeMat.opacity = a * 0.85;
+      }
+    }
+
+    for (let i = this.smokes.length - 1; i >= 0; i--) {
+      const s = this.smokes[i];
+      s.life -= dt;
+      if (s.life <= 0) {
+        this.scene.remove(s.mesh);
+        s.mat.dispose();
+        this.smokes.splice(i, 1);
+      } else {
+        s.mesh.position.addScaledVector(s.vel, dt);
+        s.vel.multiplyScalar(0.95);
+        s.mesh.scale.addScalar(dt * 3.5);
+        s.mat.opacity = 0.28 * (s.life / s.maxLife);
       }
     }
 

@@ -129,8 +129,33 @@
         <div><strong>WASD</strong> Move</div>
         <div><strong>SHIFT</strong> Sprint</div>
         <div><strong>C / SHIFT+C</strong> Crouch / Slide</div>
-        <div><strong>Q / E</strong> Tactical Lean</div>
+        <div><strong>Q / E</strong> Toggle Lean</div>
       </div>
+
+      <div class="settings-box">
+        <div class="settings-title">TACTICAL SETTINGS</div>
+        <div class="setting-row">
+          <label for="set-sens">Mouse Sensitivity <span id="val-sens">1.00x</span></label>
+          <input id="set-sens" type="range" min="0.2" max="2.5" step="0.05" value="1.0" />
+        </div>
+        <div class="setting-row">
+          <label for="set-ads-sens">ADS Sensitivity <span id="val-ads-sens">0.55x</span></label>
+          <input id="set-ads-sens" type="range" min="0.2" max="1.2" step="0.05" value="0.55" />
+        </div>
+        <div class="setting-row">
+          <label for="set-fov">Field of View <span id="val-fov">80°</span></label>
+          <input id="set-fov" type="range" min="65" max="105" step="1" value="80" />
+        </div>
+        <div class="setting-row">
+          <label for="set-vol">Master Volume <span id="val-vol">80%</span></label>
+          <input id="set-vol" type="range" min="0" max="1" step="0.05" value="0.8" />
+        </div>
+        <div class="setting-row checkbox-row">
+          <label for="set-toggle-lean">Toggle Lean (Q / E)</label>
+          <input id="set-toggle-lean" type="checkbox" checked />
+        </div>
+      </div>
+
       <button id="btn-play">CLICK TO DEPLOY</button>
       <div id="load-status" class="load-status">Loading Sculta 3D models...</div>
     </div>

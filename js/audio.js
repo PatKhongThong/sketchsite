@@ -1,15 +1,27 @@
-// Procedural WebAudio Tactical Sound Synthesizer (zero external audio dependencies)
+// Layered Procedural WebAudio Tactical Sound Engine
 export class SoundEngine {
   constructor() {
     this.ctx = null;
+    this.master = null;
+    this.volume = 0.8;
   }
 
   _ensure() {
     if (!this.ctx) {
       this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+      this.master = this.ctx.createGain();
+      this.master.gain.value = this.volume;
+      this.master.connect(this.ctx.destination);
     }
     if (this.ctx.state === 'suspended') {
       this.ctx.resume();
+    }
+  }
+
+  setVolume(v) {
+    this.volume = v;
+    if (this.master && this.ctx) {
+      this.master.gain.setTargetAtTime(v, this.ctx.currentTime, 0.02);
     }
   }
 
@@ -27,41 +39,73 @@ export class SoundEngine {
   playGunshot(type = 'scar') {
     this._ensure();
     const now = this.ctx.currentTime;
+    const isAwp = type === 'awp';
 
-    // Punchy low-end thump
-    const osc = this.ctx.createOscillator();
-    const oscGain = this.ctx.createGain();
-    osc.type = 'triangle';
-    if (type === 'awp') {
-      osc.frequency.setValueAtTime(140, now);
-      osc.frequency.exponentialRampToValueAtTime(28, now + 0.28);
-      oscGain.gain.setValueAtTime(0.9, now);
-      oscGain.gain.exponentialRampToValueAtTime(0.001, now + 0.32);
-    } else {
-      osc.frequency.setValueAtTime(175, now);
-      osc.frequency.exponentialRampToValueAtTime(38, now + 0.14);
-      oscGain.gain.setValueAtTime(0.65, now);
-      oscGain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+    // 1. Sub-bass chest punch
+    const sub = this.ctx.createOscillator();
+    const subGain = this.ctx.createGain();
+    sub.type = 'sine';
+    sub.frequency.setValueAtTime(isAwp ? 120 : 165, now);
+    sub.frequency.exponentialRampToValueAtTime(28, now + (isAwp ? 0.34 : 0.14));
+    subGain.gain.setValueAtTime(isAwp ? 1.0 : 0.72, now);
+    subGain.gain.exponentialRampToValueAtTime(0.001, now + (isAwp ? 0.38 : 0.16));
+    sub.connect(subGain).connect(this.master);
+    sub.start(now);
+    sub.stop(now + 0.4);
+
+    // 2. Sharp supersonic transient crack
+    const crack = this.ctx.createBufferSource();
+    crack.buffer = this._noiseBuffer(0.06);
+    const hp = this.ctx.createBiquadFilter();
+    hp.type = 'highpass';
+    hp.frequency.value = 1400;
+    const crackGain = this.ctx.createGain();
+    crackGain.gain.setValueAtTime(isAwp ? 0.95 : 0.75, now);
+    crackGain.gain.exponentialRampToValueAtTime(0.001, now + 0.055);
+    crack.connect(hp).connect(crackGain).connect(this.master);
+    crack.start(now);
+
+    // 3. CQB indoor room echo / tail
+    const tailDur = isAwp ? 0.85 : 0.42;
+    const tail = this.ctx.createBufferSource();
+    tail.buffer = this._noiseBuffer(tailDur);
+    const lp = this.ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(isAwp ? 1800 : 2400, now);
+    lp.frequency.exponentialRampToValueAtTime(280, now + tailDur);
+    const tailGain = this.ctx.createGain();
+    tailGain.gain.setValueAtTime(isAwp ? 0.55 : 0.36, now + 0.02);
+    tailGain.gain.exponentialRampToValueAtTime(0.001, now + tailDur);
+    tail.connect(lp).connect(tailGain).connect(this.master);
+    tail.start(now);
+
+    // 4. Mechanical bolt clack (SCAR-H)
+    if (!isAwp) {
+      const mech = this.ctx.createOscillator();
+      const mechG = this.ctx.createGain();
+      mech.type = 'square';
+      mech.frequency.setValueAtTime(2100, now + 0.03);
+      mech.frequency.exponentialRampToValueAtTime(650, now + 0.06);
+      mechG.gain.setValueAtTime(0.08, now + 0.03);
+      mechG.gain.exponentialRampToValueAtTime(0.001, now + 0.065);
+      mech.connect(mechG).connect(this.master);
+      mech.start(now + 0.03);
+      mech.stop(now + 0.07);
     }
-    osc.connect(oscGain).connect(this.ctx.destination);
-    osc.start(now);
-    osc.stop(now + 0.35);
+  }
 
-    // Supersonic crack + tail
-    const dur = type === 'awp' ? 0.65 : 0.28;
-    const noise = this.ctx.createBufferSource();
-    noise.buffer = this._noiseBuffer(dur);
-    const filter = this.ctx.createBiquadFilter();
-    filter.type = 'bandpass';
-    filter.frequency.setValueAtTime(type === 'awp' ? 1100 : 1800, now);
-    filter.Q.value = 0.7;
-
-    const nGain = this.ctx.createGain();
-    nGain.gain.setValueAtTime(type === 'awp' ? 0.85 : 0.55, now);
-    nGain.gain.exponentialRampToValueAtTime(0.001, now + dur);
-
-    noise.connect(filter).connect(nGain).connect(this.ctx.destination);
-    noise.start(now);
+  playShellClink(delay = 0.36) {
+    this._ensure();
+    const t = this.ctx.currentTime + delay;
+    const osc = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(3400 + Math.random() * 600, t);
+    g.gain.setValueAtTime(0.045, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.045);
+    osc.connect(g).connect(this.master);
+    osc.start(t);
+    osc.stop(t + 0.05);
   }
 
   playBoltCycle() {
@@ -77,7 +121,7 @@ export class SoundEngine {
       osc.frequency.exponentialRampToValueAtTime(420, now + t + 0.045);
       gain.gain.setValueAtTime(0.14, now + t);
       gain.gain.exponentialRampToValueAtTime(0.001, now + t + 0.05);
-      osc.connect(gain).connect(this.ctx.destination);
+      osc.connect(gain).connect(this.master);
       osc.start(now + t);
       osc.stop(now + t + 0.055);
     });
@@ -99,7 +143,7 @@ export class SoundEngine {
       osc.frequency.exponentialRampToValueAtTime(220, now + s.t + 0.06);
       g.gain.setValueAtTime(0.22, now + s.t);
       g.gain.exponentialRampToValueAtTime(0.001, now + s.t + 0.07);
-      osc.connect(g).connect(this.ctx.destination);
+      osc.connect(g).connect(this.master);
       osc.start(now + s.t);
       osc.stop(now + s.t + 0.08);
     }
@@ -111,12 +155,12 @@ export class SoundEngine {
     const osc = this.ctx.createOscillator();
     const g = this.ctx.createGain();
     osc.type = headshot ? 'sine' : 'triangle';
-    osc.frequency.setValueAtTime(headshot ? 1480 : 620, now);
-    osc.frequency.exponentialRampToValueAtTime(headshot ? 2100 : 320, now + 0.07);
-    g.gain.setValueAtTime(headshot ? 0.35 : 0.22, now);
-    g.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
-    osc.connect(g).connect(this.ctx.destination);
+    osc.frequency.setValueAtTime(headshot ? 1680 : 620, now);
+    osc.frequency.exponentialRampToValueAtTime(headshot ? 2400 : 300, now + 0.08);
+    g.gain.setValueAtTime(headshot ? 0.38 : 0.22, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+    osc.connect(g).connect(this.master);
     osc.start(now);
-    osc.stop(now + 0.09);
+    osc.stop(now + 0.1);
   }
 }

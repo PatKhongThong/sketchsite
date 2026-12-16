@@ -39,6 +39,17 @@ const hudReloadBadge = document.getElementById('hud-reload-badge');
 const slot1 = document.getElementById('slot-1');
 const slot2 = document.getElementById('slot-2');
 
+// Settings elements
+const setSens = document.getElementById('set-sens');
+const setAdsSens = document.getElementById('set-ads-sens');
+const setFov = document.getElementById('set-fov');
+const setVol = document.getElementById('set-vol');
+const setToggleLean = document.getElementById('set-toggle-lean');
+const valSens = document.getElementById('val-sens');
+const valAdsSens = document.getElementById('val-ads-sens');
+const valFov = document.getElementById('val-fov');
+const valVol = document.getElementById('val-vol');
+
 // Renderer + ACESFilmic Tone Mapping + Soft Shadows
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
 renderer.setSize(window.innerWidth, window.innerHeight);
@@ -154,6 +165,44 @@ const weapons = new WeaponManager(camera);
 const vfx = new VFXManager(scene);
 const enemies = new EnemyManager(scene);
 const sound = new SoundEngine();
+
+function applySettings() {
+  const s = parseFloat(setSens.value);
+  const ads = parseFloat(setAdsSens.value);
+  const fov = parseInt(setFov.value, 10);
+  const vol = parseFloat(setVol.value);
+  const tLean = setToggleLean.checked;
+
+  player.sensitivity = s;
+  player.adsSensitivity = ads;
+  player.baseFov = fov;
+  player.toggleLean = tLean;
+  sound.setVolume(vol);
+
+  valSens.textContent = `${s.toFixed(2)}x`;
+  valAdsSens.textContent = `${ads.toFixed(2)}x`;
+  valFov.textContent = `${fov}°`;
+  valVol.textContent = `${Math.round(vol * 100)}%`;
+
+  localStorage.setItem('bp_settings', JSON.stringify({ s, ads, fov, vol, tLean }));
+}
+
+try {
+  const saved = JSON.parse(localStorage.getItem('bp_settings') || 'null');
+  if (saved) {
+    if (saved.s !== undefined) setSens.value = saved.s;
+    if (saved.ads !== undefined) setAdsSens.value = saved.ads;
+    if (saved.fov !== undefined) setFov.value = saved.fov;
+    if (saved.vol !== undefined) setVol.value = saved.vol;
+    if (saved.tLean !== undefined) setToggleLean.checked = saved.tLean;
+  }
+} catch (_) {}
+applySettings();
+
+[setSens, setAdsSens, setFov, setVol, setToggleLean].forEach((el) => {
+  el.addEventListener('input', applySettings);
+  el.addEventListener('change', applySettings);
+});
 
 let mouseDown = false;
 let rightMouseDown = false;
@@ -286,8 +335,9 @@ function tryFire() {
   const camUp = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion);
   const camFwd = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
 
-  vfx.spawnMuzzleFlash(muzzlePos);
+  vfx.spawnMuzzleFlash(muzzlePos, camFwd);
   vfx.spawnShellCasing(ejectPos, camRight, camUp, camFwd);
+  sound.playShellClink(0.34 + Math.random() * 0.08);
 
   const spread = (1 - weapons.adsFactor) * (w.cfg.id === 'awp' ? 0.032 : 0.009);
   const dir = camFwd.clone();
@@ -336,7 +386,7 @@ function tryFire() {
 }
 
 function handleEnemyFire(origin, targetPos, dist) {
-  vfx.spawnTracer(origin, targetPos);
+  vfx.spawnTracer(origin, targetPos, true);
   // Accuracy falls off with distance & player movement/lean
   const hitChance = Math.max(0.15, 0.55 - dist * 0.012 - (player.speed > 6 ? 0.18 : 0));
   if (Math.random() < hitChance) {
@@ -394,7 +444,7 @@ function animate() {
     }
 
     const wCfg = weapons.active.cfg;
-    const targetFov = THREE.MathUtils.lerp(75, wCfg.adsFov, weapons.adsFactor);
+    const targetFov = THREE.MathUtils.lerp(player.baseFov, wCfg.adsFov, weapons.adsFactor);
 
     player.update(dt, weapons.adsFactor, targetFov);
     weapons.update(dt, rightMouseDown, player.speed, player.stance);
