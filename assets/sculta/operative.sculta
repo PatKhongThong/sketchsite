@@ -1,0 +1,46 @@
+units("m")
+
+# Tactical Armored Hostile Operative (CQB Enemy)
+# +Y = facing forward, +Z = up, standing at Z=0
+
+# Legs & Tactical Boots
+legs = cyl(0.11, 0.82, segs=16, at=(-0.15, 0, 0.44))
+  | add(cyl(0.11, 0.82, segs=16, at=(0.15, 0, 0.44)))
+  | add(box(0.14, 0.28, 0.12, at=(-0.15, 0.06, 0.06)) | bevel("top_rim", 0.02, segs=1))
+  | add(box(0.14, 0.28, 0.12, at=(0.15, 0.06, 0.06)) | bevel("top_rim", 0.02, segs=1))
+  | mat("tac_pants", color=(0.18, 0.20, 0.23), roughness=0.75)
+
+# Armored Torso & Plate Carrier Vest + Mag Pouches
+torso = loft([
+    (0.84, [(0, 0.14), (0.20, 0.06), (0.18, -0.12), (-0.18, -0.12), (-0.20, 0.06)]),
+    (1.18, [(0, 0.16), (0.23, 0.08), (0.21, -0.14), (-0.21, -0.14), (-0.23, 0.08)]),
+    (1.44, [(0, 0.15), (0.24, 0.06), (0.20, -0.13), (-0.20, -0.13), (-0.24, 0.06)])
+  ])
+  | mat("tac_vest", color=(0.24, 0.26, 0.22), roughness=0.65)
+  | smooth(30)
+
+rig_pouches = [box(0.08, 0.06, 0.14, at=(-0.10 + i*0.10, 0.16, 1.06)) for i in range(3)]
+  | mat("tac_pouches", color=(0.14, 0.15, 0.16), roughness=0.70)
+
+# Shoulders & Arms Aiming Forward
+arms = cyl(0.075, 0.36, segs=14, at=(-0.27, 0.02, 1.24))
+  | add(cyl(0.075, 0.36, segs=14, at=(0.27, 0.02, 1.24)))
+  | add(cyl(0.06, 0.34, segs=14, axis="y", at=(-0.20, 0.22, 1.14)))
+  | add(cyl(0.06, 0.34, segs=14, axis="y", at=(0.16, 0.22, 1.14)))
+  | mat("tac_shirt", color=(0.16, 0.17, 0.19), roughness=0.75)
+
+# Enemy Rifle
+rifle = box(0.05, 0.62, 0.12, at=(0.04, 0.38, 1.15))
+  | add(cyl(0.015, 0.35, segs=10, axis="y", at=(0.04, 0.78, 1.17)))
+  | mat("gunmetal", color=(0.12, 0.13, 0.14), metallic=0.80, roughness=0.35)
+
+# Ballistic Helmet + Glowing Red Visor (Headshot Hitbox: name="head_helmet")
+head_helmet = sphere(0.145, segs=20, rings=14)
+  | scale(0.95, 1.08, 1.05)
+  | move(0, 0, 1.62)
+  | add(box(0.18, 0.08, 0.06, at=(0, 0.12, 1.61)))
+  | mat("helmet_dark", color=(0.15, 0.16, 0.18), metallic=0.35, roughness=0.42)
+  | smooth(35)
+
+visor_glow = box(0.15, 0.03, 0.045, at=(0, 0.155, 1.61))
+  | mat("visor_red", color=(1.0, 0.22, 0.16), emissive=(1.0, 0.15, 0.10), roughness=0.15)

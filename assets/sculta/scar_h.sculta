@@ -1,0 +1,154 @@
+units("mm")
+
+# FN SCAR-H (Mk 17) — Super Detailed 3D Model
+# +Y = muzzle direction, +Z = up, X = width (centered at 0)
+
+# 1. Monolithic Upper Receiver & Handguard (Y: 0..285, Z: 0..46)
+upper_rec = box(38, 285, 46, at=(0, 142.5, 23))
+  | bevel("top_rim", 3.5, segs=1)
+  | cut(box(12, 66, 18, at=(15, 142, 24)))
+  | cut([box(40, 14, 10, at=(0, 210 + i*22, 22)) for i in range(3)])
+  | cut([box(40, 10, 6, at=(0, 210 + i*22, 35)) for i in range(3)])
+  | mat("fde_anodized", color=(0.58, 0.49, 0.36), metallic=0.55, roughness=0.38)
+
+# Brass deflector behind ejection port
+brass_deflector = box(10, 14, 16, at=(21, 100, 23))
+  | bevel("vertical", 2.0, segs=1)
+  | mat("fde_anodized", color=(0.58, 0.49, 0.36), metallic=0.55, roughness=0.38)
+
+# Exposed bolt carrier inside ejection port
+bolt_carrier = cyl(10, 72, segs=24, axis="y", at=(4, 142, 24))
+  | mat("gunmetal", color=(0.24, 0.25, 0.27), metallic=0.85, roughness=0.28)
+
+# Reciprocating charging handle (left side)
+charging_handle = box(24, 9, 7, at=(-25, 178, 28))
+  | add(cyl(4.5, 14, segs=16, at=(-34, 178, 28)))
+  | bevel("top_rim", 0.8, segs=1)
+  | mat("gunmetal", color=(0.22, 0.23, 0.25), metallic=0.82, roughness=0.30)
+
+# 2. Picatinny Rails with individual machined lugs
+top_rail_base = box(16, 276, 4, at=(0, 142, 47.5))
+  | add([box(21, 5.2, 4.5, at=(0, 10 + i*10, 50.5)) for i in range(27)])
+  | mat("fde_anodized", color=(0.54, 0.45, 0.33), metallic=0.55, roughness=0.40)
+
+side_rails = box(4, 86, 14, at=(20, 238, 22))
+  | add([box(4.5, 5.2, 20, at=(22, 200 + i*10, 22)) for i in range(8)])
+  | mirror("x")
+  | mat("fde_anodized", color=(0.54, 0.45, 0.33), metallic=0.55, roughness=0.40)
+
+bottom_rail = box(14, 92, 4, at=(0, 236, -2))
+  | add([box(20, 5.2, 4.5, at=(0, 196 + i*10, -5)) for i in range(9)])
+  | mat("fde_anodized", color=(0.54, 0.45, 0.33), metallic=0.55, roughness=0.40)
+
+# 3. Polymer Lower Receiver, Magwell & Trigger Guard
+lower_rec = box(35, 174, 38, at=(0, 112, -19))
+  | add(box(38, 66, 36, at=(0, 163, -52)) | bevel("bottom_rim", 2.0, segs=1))
+  | cut([box(40, 3.2, 2.5, at=(0, 195, -42 - i*7)) for i in range(4)])
+  | mat("fde_polymer", color=(0.66, 0.57, 0.43), metallic=0.05, roughness=0.58)
+
+trigger_guard = box(12, 62, 6, at=(0, 98, -62))
+  | add(box(12, 8, 26, at=(0, 125, -49)))
+  | add(box(12, 8, 26, at=(0, 71, -49)))
+  | mat("fde_polymer", color=(0.66, 0.57, 0.43), metallic=0.05, roughness=0.58)
+
+trigger = box(4, 5, 22, at=(0, 0, 0))
+  | rot(20, 0, 0)
+  | move(0, 102, -45)
+  | mat("gunmetal", color=(0.20, 0.21, 0.23), metallic=0.85, roughness=0.30)
+
+# Ambi fire selector, mag release, bolt catch, takedown pins
+controls = cyl(7, 42, segs=20, axis="x", at=(0, 48, -14))
+  | add(box(48, 16, 4.5, at=(0, 55, -14)))
+  | add(box(42, 12, 8, at=(0, 138, -22)))
+  | add(box(40, 8, 18, at=(-18, 125, -10)))
+  | add(cyl(3.5, 42, segs=16, axis="x", at=(0, 22, -16)))
+  | add(cyl(3.5, 42, segs=16, axis="x", at=(0, 182, -16)))
+  | mat("gunmetal", color=(0.18, 0.19, 0.21), metallic=0.80, roughness=0.32)
+
+# 4. 20-Round 7.62x51mm Magazine with reinforcing ribs & baseplate
+magazine = box(26, 56, 118, at=(0, 163, -112))
+  | add([box(28.5, 5.5, 102, at=(0, 146 + i*14, -110)) for i in range(3)])
+  | mat("fde_tan", color=(0.62, 0.53, 0.39), metallic=0.35, roughness=0.45)
+
+mag_base = box(30, 62, 9, at=(0, 163, -173))
+  | bevel("bottom_rim", 1.5, segs=1)
+  | mat("polymer_black", color=(0.15, 0.15, 0.16), metallic=0.05, roughness=0.65)
+
+# 5. Ergonomic Pistol Grip with texture ribs
+pistol_grip = box(28, 36, 94, at=(0, 0, -45))
+  | bevel("vertical", 5.0, segs=2)
+  | add([box(30, 4, 3, at=(0, -16, -24 - i*10)) for i in range(5)])
+  | rot(-20, 0, 0)
+  | move(0, 52, -32)
+  | mat("fde_polymer", color=(0.64, 0.55, 0.41), metallic=0.05, roughness=0.62)
+
+# 6. Folding & Telescoping SCAR "UGG Boot" Stock
+stock_hinge = box(36, 26, 44, at=(0, -13, 18))
+  | bevel("vertical", 2.5, segs=1)
+  | add(cyl(6, 48, segs=20, at=(18, -14, 18)))
+  | mat("fde_polymer", color=(0.66, 0.57, 0.43), metallic=0.05, roughness=0.55)
+
+stock_body = box(32, 188, 38, at=(0, -118, 12))
+  | bevel("vertical", 2.5, segs=1)
+  | add(box(30, 148, 36, at=(0, -138, -18)))
+  | add(box(28, 72, 46, at=(0, -182, -52)))
+  | cut(box(36, 54, 16, at=(0, -172, -48)))
+  | mat("fde_polymer", color=(0.66, 0.57, 0.43), metallic=0.05, roughness=0.58)
+
+cheek_riser = box(36, 130, 16, at=(0, -108, 34))
+  | bevel("top_rim", 4.0, segs=2)
+  | mat("fde_tan", color=(0.62, 0.53, 0.39), metallic=0.05, roughness=0.55)
+
+buttpad = box(34, 18, 122, at=(0, -221, -22))
+  | add([box(35, 4, 4, at=(0, -230, 26 - i*14)) for i in range(8)])
+  | bevel("bottom_rim", 3.0, segs=1)
+  | mat("polymer_black", color=(0.14, 0.14, 0.15), metallic=0.02, roughness=0.78)
+
+# 7. Heavy Barrel, Gas Block, Flip-up Front Sight & 3-Prong Flash Hider
+barrel = cyl(10.5, 265, segs=28, axis="y", at=(0, 417, 22))
+  | add(cyl(12.5, 55, segs=24, axis="y", at=(0, 312, 22)))
+  | mat("gunmetal", color=(0.20, 0.21, 0.23), metallic=0.88, roughness=0.26)
+
+gas_block = box(24, 42, 34, at=(0, 310, 26))
+  | bevel("vertical", 2.0, segs=1)
+  | add(cyl(8, 22, segs=20, axis="y", at=(0, 336, 35)))
+  | mat("gunmetal", color=(0.22, 0.23, 0.25), metallic=0.82, roughness=0.32)
+
+# Flip-up front sight with protective ears & post
+front_sight = box(22, 22, 10, at=(0, 310, 46))
+  | add(box(3.5, 16, 20, at=(9, 310, 58)))
+  | add(box(3.5, 16, 20, at=(-9, 310, 58)))
+  | add(cyl(1.4, 15, segs=12, at=(0, 310, 56)))
+  | mat("gunmetal", color=(0.18, 0.19, 0.21), metallic=0.85, roughness=0.30)
+
+# 3-Prong Flash Hider (Y: 548..598)
+flash_hider = cyl(12, 18, segs=24, axis="y", at=(0, 556, 22))
+  | add([box(4.5, 34, 4.5, at=(8.5*cos(i*120), 581, 22 + 8.5*sin(i*120))) for i in range(3)])
+  | mat("gunmetal", color=(0.16, 0.17, 0.19), metallic=0.90, roughness=0.24)
+
+# 8. Flip-up Rear Sight on Top Rail
+rear_sight = box(24, 24, 12, at=(0, 22, 57))
+  | add(box(20, 12, 18, at=(0, 18, 70)) | cut(cyl(4, 16, segs=16, axis="y", at=(0, 18, 72))))
+  | add(cyl(5, 8, segs=16, axis="x", at=(14, 22, 57)))
+  | mat("polymer_black", color=(0.15, 0.15, 0.16), metallic=0.50, roughness=0.45)
+
+# 9. Holographic Tactical Optic (EOTech-style) + Magnifier Mount Detail
+optic_mount = box(28, 66, 12, at=(0, 145, 57))
+  | add(cyl(6, 10, segs=16, axis="x", at=(16, 145, 57)))
+  | mat("polymer_black", color=(0.14, 0.14, 0.15), metallic=0.45, roughness=0.48)
+
+optic_hood = box(36, 62, 34, at=(0, 145, 79))
+  | bevel("top_rim", 2.5, segs=1)
+  | cut(box(28, 70, 24, at=(0, 145, 79)))
+  | add(box(38, 22, 18, at=(0, 166, 68)))
+  | mat("fde_anodized", color=(0.56, 0.47, 0.35), metallic=0.55, roughness=0.38)
+
+optic_glass = box(26, 3, 22, at=(0, 145, 79))
+  | mat("optic_lens", color=(0.12, 0.40, 0.48), metallic=0.20, roughness=0.05, alpha=0.18)
+
+# 10. Stubby Vertical Foregrip on Bottom Rail
+foregrip = box(26, 30, 10, at=(0, 242, -11))
+  | add(cyl(13, 62, segs=24, at=(0, 242, -45)))
+  | add([cyl(13.8, 3, segs=24, at=(0, 242, -26 - i*9)) for i in range(4)])
+  | bevel("bottom_rim", 2.0, segs=1)
+  | mat("polymer_black", color=(0.15, 0.15, 0.16), metallic=0.05, roughness=0.70)

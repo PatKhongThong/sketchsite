@@ -1,0 +1,13 @@
+units("m")
+
+# Tactical Concrete Cover Barrier
+barrier = extrude2d([
+    (-0.42, 0.0), (0.42, 0.0), (0.42, 0.18), (0.18, 0.42),
+    (0.12, 1.15), (-0.12, 1.15), (-0.18, 0.42), (-0.42, 0.18)
+  ], -1.6, 1.6)
+  | rot(0, 90, 0) | rot(90, 0, 0)
+  | bevel("outer_rim", 0.03, segs=1)
+  | mat("concrete", color=(0.45, 0.46, 0.47), roughness=0.88)
+
+hazard_stripe = box(0.26, 3.10, 0.08, at=(0, 0, 1.08))
+  | mat("hazard_yellow", color=(0.88, 0.66, 0.12), roughness=0.55)

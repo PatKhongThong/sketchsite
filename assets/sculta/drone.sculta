@@ -1,0 +1,30 @@
+units("m")
+
+# Armored Tactical Combat Drone (for FPS target & combat waves)
+chassis = revolve([
+    (0, 0), (0.34, 0.04), (0.42, 0.14), (0.36, 0.24), (0.18, 0.28), (0, 0.28), (0, 0)
+  ], segs=24)
+  | scale(1.0, 1.25, 0.85)
+  | mat("drone_armor", color=(0.18, 0.20, 0.24), metallic=0.75, roughness=0.35)
+  | smooth(35)
+
+# Glowing Crimson Optic Eye (Headshot Zone)
+eye_pod = sphere(0.14, segs=20, rings=12)
+  | move(0, 0.38, 0.13)
+  | mat("drone_eye", color=(1.0, 0.18, 0.12), emissive=(1.0, 0.12, 0.08), roughness=0.15)
+
+# 4 Angled Rotor Arms & Ducted Shrouds
+arms = box(0.08, 0.55, 0.05, at=(0, 0.38, 0.14))
+  | add(pipe(0.24, 0.20, 0.08, segs=24, at=(0, 0.68, 0.14)))
+  | add(cyl(0.05, 0.10, segs=16, at=(0, 0.68, 0.14)))
+  | rot(0, 0, 45)
+  | mirror("x")
+  | mirror("y")
+  | mat("drone_frame", color=(0.28, 0.30, 0.34), metallic=0.80, roughness=0.30)
+
+rotors = box(0.36, 0.03, 0.01, at=(0, 0.68, 0.16))
+  | add(box(0.03, 0.36, 0.01, at=(0, 0.68, 0.16)))
+  | rot(0, 0, 45)
+  | mirror("x")
+  | mirror("y")
+  | mat("rotor_blur", color=(0.12, 0.12, 0.14), metallic=0.40, roughness=0.40, alpha=0.7)

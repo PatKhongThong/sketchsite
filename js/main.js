@@ -1,0 +1,438 @@
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+import { PlayerController } from './player.js';
+import { WeaponManager } from './weapons.js';
+import { VFXManager } from './vfx.js';
+import { EnemyManager } from './targets.js';
+import { SoundEngine } from './audio.js';
+
+const container = document.getElementById('game-container');
+const menuOverlay = document.getElementById('menu-overlay');
+const btnPlay = document.getElementById('btn-play');
+const loadStatus = document.getElementById('load-status');
+const scopeOverlay = document.getElementById('scope-overlay');
+const damageVignette = document.getElementById('damage-vignette');
+const crosshair = document.getElementById('crosshair');
+const hitmarker = document.getElementById('hitmarker');
+const killFeed = document.getElementById('kill-feed');
+
+const hudWave = document.getElementById('hud-wave');
+const hudScore = document.getElementById('hud-score');
+const hudAcc = document.getElementById('hud-acc');
+const hudHostiles = document.getElementById('hud-hostiles');
+const hudKills = document.getElementById('hud-kills');
+const hudHp = document.getElementById('hud-hp');
+const hudArmor = document.getElementById('hud-armor');
+const hudStance = document.getElementById('hud-stance');
+const hudSpeed = document.getElementById('hud-speed');
+const hudWeaponName = document.getElementById('hud-weapon-name');
+const hudWeaponCal = document.getElementById('hud-weapon-cal');
+const hudAmmo = document.getElementById('hud-ammo');
+const hudReserve = document.getElementById('hud-reserve');
+const hudReloadBadge = document.getElementById('hud-reload-badge');
+const slot1 = document.getElementById('slot-1');
+const slot2 = document.getElementById('slot-2');
+
+// Renderer + ACESFilmic Tone Mapping + Soft Shadows
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.08;
+container.appendChild(renderer.domElement);
+
+// Scene & Camera
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0b1017);
+scene.fog = new THREE.FogExp2(0x0b1017, 0.015);
+
+const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.04, 200);
+scene.add(camera);
+
+// PBR Environment Reflections
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+
+// Post-processing (Bloom for tracers, muzzle flash, optics, visors)
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+const bloomPass = new UnrealBloomPass(
+  new THREE.Vector2(window.innerWidth, window.innerHeight),
+  0.34,
+  0.42,
+  0.88
+);
+composer.addPass(bloomPass);
+composer.addPass(new OutputPass());
+
+// Tactical Killhouse Lighting
+const hemiLight = new THREE.HemisphereLight(0xb8cde8, 0x222730, 0.65);
+scene.add(hemiLight);
+
+const sunLight = new THREE.DirectionalLight(0xfff0d6, 2.2);
+sunLight.position.set(18, 28, 16);
+sunLight.castShadow = true;
+sunLight.shadow.mapSize.set(2048, 2048);
+sunLight.shadow.camera.near = 2;
+sunLight.shadow.camera.far = 95;
+sunLight.shadow.camera.left = -35;
+sunLight.shadow.camera.right = 35;
+sunLight.shadow.camera.top = 45;
+sunLight.shadow.camera.bottom = -45;
+sunLight.shadow.bias = -0.0005;
+scene.add(sunLight);
+
+// Indoor tactical overhead lights
+for (const lz of [8, -6, -20, -34]) {
+  const pl = new THREE.PointLight(0xd8e8ff, 12, 26, 1.8);
+  pl.position.set(0, 5.2, lz);
+  scene.add(pl);
+}
+
+// Floor
+const floor = new THREE.Mesh(
+  new THREE.PlaneGeometry(80, 90),
+  new THREE.MeshStandardMaterial({ color: 0x1c222b, roughness: 0.85, metalness: 0.1 })
+);
+floor.rotation.x = -Math.PI / 2;
+floor.receiveShadow = true;
+scene.add(floor);
+
+const grid = new THREE.GridHelper(80, 40, 0x344152, 0x222a35);
+grid.position.y = 0.01;
+scene.add(grid);
+
+// State
+const colliders = [];
+const envHitMeshes = [floor];
+const wallMat = new THREE.MeshStandardMaterial({ color: 0x2c3440, roughness: 0.85, metalness: 0.08 });
+const crateMat = new THREE.MeshStandardMaterial({ color: 0x3b4939, roughness: 0.75, metalness: 0.15 });
+
+function addStaticBox(w, h, d, x, y, z, mat = wallMat) {
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+  mesh.position.set(x, y, z);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  scene.add(mesh);
+  mesh.updateMatrixWorld(true);
+  colliders.push(new THREE.Box3().setFromObject(mesh));
+  envHitMeshes.push(mesh);
+}
+
+// CQB Killhouse Perimeter & Breach Rooms
+addStaticBox(44, 6, 1, 0, 3, -42); // Back wall
+addStaticBox(44, 6, 1, 0, 3, 24);  // Rear wall
+addStaticBox(1, 6, 66, -22, 3, -9); // Left wall
+addStaticBox(1, 6, 66, 22, 3, -9);  // Right wall
+
+// First Breach Partition (Z = -10, center doorway + flanking doorways)
+addStaticBox(10, 4.2, 0.7, -16.5, 2.1, -10);
+addStaticBox(9, 4.2, 0.7, 0, 2.1, -10);
+addStaticBox(10, 4.2, 0.7, 16.5, 2.1, -10);
+
+// Second Breach Partition (Z = -24, wide center breach)
+addStaticBox(13, 4.2, 0.7, -15, 2.1, -24);
+addStaticBox(13, 4.2, 0.7, 15, 2.1, -24);
+
+// Tactical Crates for Leaning (Q/E) & Cover
+addStaticBox(2.2, 1.5, 2.2, -5.5, 0.75, 2, crateMat);
+addStaticBox(2.2, 1.5, 2.2, 5.5, 0.75, 2, crateMat);
+addStaticBox(2.6, 2.0, 1.8, -11, 1.0, -17, crateMat);
+addStaticBox(2.6, 2.0, 1.8, 11, 1.0, -17, crateMat);
+addStaticBox(2.4, 1.6, 2.4, 0, 0.8, -31, crateMat);
+
+const player = new PlayerController(camera, colliders);
+const weapons = new WeaponManager(camera);
+const vfx = new VFXManager(scene);
+const enemies = new EnemyManager(scene);
+const sound = new SoundEngine();
+
+let mouseDown = false;
+let rightMouseDown = false;
+let shotsFired = 0;
+let shotsHit = 0;
+let kills = 0;
+let score = 0;
+let playerHp = 100;
+let playerArmor = 50;
+let damageFlash = 0;
+let hitmarkerTimer = 0;
+let ready = false;
+
+async function buildArenaAndLoad() {
+  const gltfLoader = new GLTFLoader();
+  const barrierGltf = await gltfLoader.loadAsync('assets/models/barrier.glb');
+  const barrierTemplate = barrierGltf.scene;
+  barrierTemplate.traverse((o) => {
+    if (o.isMesh) {
+      o.castShadow = true;
+      o.receiveShadow = true;
+    }
+  });
+
+  const placements = [
+    { x: -6, z: 7, rotY: 0 },
+    { x: 6, z: 7, rotY: 0 },
+    { x: 0, z: -2, rotY: 0 },
+    { x: -8, z: -14, rotY: 0.25 },
+    { x: 8, z: -14, rotY: -0.25 },
+    { x: -7, z: -29, rotY: 0 },
+    { x: 7, z: -29, rotY: 0 }
+  ];
+
+  for (const p of placements) {
+    const b = barrierTemplate.clone();
+    b.position.set(p.x, 0, p.z);
+    b.rotation.y = p.rotY;
+    scene.add(b);
+    b.updateMatrixWorld(true);
+    colliders.push(new THREE.Box3().setFromObject(b));
+    b.traverse((o) => { if (o.isMesh) envHitMeshes.push(o); });
+  }
+
+  await Promise.all([weapons.loadAll(), enemies.loadAssets()]);
+  enemies.spawnWave(1);
+  ready = true;
+  loadStatus.textContent = 'Ready — Sculta CQB Killhouse & Operatives loaded';
+}
+
+buildArenaAndLoad().catch((err) => {
+  loadStatus.textContent = 'Load error: ' + err.message;
+  loadStatus.style.color = '#ff7b72';
+});
+
+btnPlay.addEventListener('click', () => {
+  if (!ready) return;
+  renderer.domElement.requestPointerLock();
+});
+
+document.addEventListener('pointerlockchange', () => {
+  const locked = document.pointerLockElement === renderer.domElement;
+  menuOverlay.classList.toggle('hidden', locked);
+  if (!locked) {
+    mouseDown = false;
+    rightMouseDown = false;
+  }
+});
+
+window.addEventListener('mousedown', (e) => {
+  if (document.pointerLockElement !== renderer.domElement) return;
+  if (e.button === 0) {
+    mouseDown = true;
+    tryFire();
+  } else if (e.button === 2) {
+    rightMouseDown = true;
+  }
+});
+
+window.addEventListener('mouseup', (e) => {
+  if (e.button === 0) mouseDown = false;
+  if (e.button === 2) rightMouseDown = false;
+});
+
+window.addEventListener('contextmenu', (e) => e.preventDefault());
+
+window.addEventListener('keydown', (e) => {
+  if (document.pointerLockElement !== renderer.domElement) return;
+  if (e.code === 'Digit1') switchWeapon('scar');
+  if (e.code === 'Digit2') switchWeapon('awp');
+  if (e.code === 'KeyR') {
+    if (weapons.startReload()) sound.playReload();
+  }
+});
+
+function switchWeapon(id) {
+  weapons.switchTo(id);
+  const w = weapons.active;
+  hudWeaponName.textContent = w.cfg.name;
+  hudWeaponCal.textContent = w.cfg.caliber;
+  hudReserve.textContent = w.cfg.magSize;
+  slot1.classList.toggle('active', id === 'scar');
+  slot2.classList.toggle('active', id === 'awp');
+}
+
+const raycaster = new THREE.Raycaster();
+
+function tryFire() {
+  if (!weapons.canFire()) {
+    if (weapons.active && weapons.active.ammo === 0 && !weapons.isReloading) {
+      if (weapons.startReload()) sound.playReload();
+    }
+    return;
+  }
+
+  const w = weapons.active;
+  weapons.triggerFire();
+  shotsFired += 1;
+
+  sound.playGunshot(w.cfg.id);
+  if (w.cfg.boltCycleTime > 0) sound.playBoltCycle();
+
+  const yawKick = (Math.random() - 0.5) * w.cfg.recoilYaw;
+  player.addRecoil(w.cfg.recoilPitch, yawKick);
+
+  camera.updateMatrixWorld(true);
+  const muzzlePos = weapons.getWorldMuzzlePosition();
+  const ejectPos = weapons.getWorldEjectPosition();
+  const camRight = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
+  const camUp = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion);
+  const camFwd = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+
+  vfx.spawnMuzzleFlash(muzzlePos);
+  vfx.spawnShellCasing(ejectPos, camRight, camUp, camFwd);
+
+  const spread = (1 - weapons.adsFactor) * (w.cfg.id === 'awp' ? 0.032 : 0.009);
+  const dir = camFwd.clone();
+  dir.x += (Math.random() - 0.5) * spread;
+  dir.y += (Math.random() - 0.5) * spread;
+  dir.z += (Math.random() - 0.5) * spread;
+  dir.normalize();
+
+  raycaster.set(camera.position, dir);
+  const allMeshes = [...enemies.hitMeshes, ...envHitMeshes];
+  const hits = raycaster.intersectObjects(allMeshes, false);
+
+  let endPoint = camera.position.clone().addScaledVector(dir, 120);
+  if (hits.length > 0) {
+    const hit = hits[0];
+    endPoint = hit.point;
+    const normal = hit.face ? hit.face.normal.clone().transformDirection(hit.object.matrixWorld) : new THREE.Vector3(0, 1, 0);
+
+    if (hit.object.userData.targetRef) {
+      shotsHit += 1;
+      const isHead = hit.object.userData.isHead;
+      const res = enemies.damageEnemy(hit.object.userData.targetRef, w.cfg.damage, isHead);
+      vfx.spawnImpactSparks(hit.point, normal, true);
+      sound.playHit(isHead);
+      showHitmarker(isHead);
+
+      score += isHead ? 150 : 50;
+      if (res.killed) {
+        kills += 1;
+        score += isHead ? 300 : 150;
+        addFeedItem(`${w.cfg.name} ${isHead ? 'HEADSHOT' : 'NEUTRALIZED'} (+${res.dmg})`, isHead);
+        if (enemies.enemies.length === 0) {
+          const nextWave = enemies.wave + 1;
+          playerArmor = Math.min(50, playerArmor + 25);
+          playerHp = Math.min(100, playerHp + 20);
+          enemies.spawnWave(nextWave);
+          addFeedItem(`SECTOR CLEARED — WAVE ${nextWave}`, false);
+        }
+      }
+    } else {
+      vfx.spawnImpactSparks(hit.point, normal, false);
+    }
+  }
+
+  vfx.spawnTracer(muzzlePos, endPoint);
+}
+
+function handleEnemyFire(origin, targetPos, dist) {
+  vfx.spawnTracer(origin, targetPos);
+  // Accuracy falls off with distance & player movement/lean
+  const hitChance = Math.max(0.15, 0.55 - dist * 0.012 - (player.speed > 6 ? 0.18 : 0));
+  if (Math.random() < hitChance) {
+    let dmg = 11;
+    if (playerArmor > 0) {
+      const absorb = Math.min(playerArmor, Math.ceil(dmg * 0.6));
+      playerArmor -= absorb;
+      dmg -= absorb;
+    }
+    playerHp = Math.max(0, playerHp - dmg);
+    damageFlash = 0.25;
+    player.addRecoil(0.05, (Math.random() - 0.5) * 0.06);
+
+    if (playerHp <= 0) {
+      playerHp = 100;
+      playerArmor = 50;
+      score = Math.max(0, score - 250);
+      player.position.set(0, 0, 14);
+      addFeedItem('OPERATOR DOWN — REDEPLOYED', true);
+    }
+  }
+}
+
+function showHitmarker(isHeadshot) {
+  hitmarkerTimer = 0.14;
+  hitmarker.classList.remove('hidden');
+  hitmarker.classList.toggle('headshot', isHeadshot);
+}
+
+function addFeedItem(text, isHeadshot) {
+  const el = document.createElement('div');
+  el.className = 'feed-item' + (isHeadshot ? ' headshot' : '');
+  el.textContent = text;
+  killFeed.prepend(el);
+  while (killFeed.children.length > 4) killFeed.lastChild.remove();
+  setTimeout(() => el.remove(), 3200);
+}
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  composer.setSize(window.innerWidth, window.innerHeight);
+});
+
+const clock = new THREE.Clock();
+
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = Math.min(0.05, clock.getDelta());
+
+  if (ready) {
+    if (mouseDown && weapons.active && weapons.active.cfg.automatic) {
+      tryFire();
+    }
+
+    const wCfg = weapons.active.cfg;
+    const targetFov = THREE.MathUtils.lerp(75, wCfg.adsFov, weapons.adsFactor);
+
+    player.update(dt, weapons.adsFactor, targetFov);
+    weapons.update(dt, rightMouseDown, player.speed, player.stance);
+    enemies.update(dt, player.position, envHitMeshes, handleEnemyFire);
+    vfx.update(dt);
+
+    // Scope overlay & 3D EOTech crosshair transition
+    const scoped = wCfg.isScoped && weapons.adsFactor > 0.72;
+    scopeOverlay.classList.toggle('hidden', !scoped);
+    const hideCrosshair = scoped || (!wCfg.isScoped && weapons.adsFactor > 0.45);
+    crosshair.style.opacity = hideCrosshair ? '0' : String(1 - weapons.adsFactor * 0.85);
+    const spreadPx = 6 + player.speed * 1.4 + weapons.recoilOffsetZ * 120;
+    crosshair.style.setProperty('--spread', `${spreadPx.toFixed(1)}px`);
+
+    if (hitmarkerTimer > 0) {
+      hitmarkerTimer -= dt;
+      if (hitmarkerTimer <= 0) hitmarker.classList.add('hidden');
+    }
+
+    if (damageFlash > 0) {
+      damageFlash = Math.max(0, damageFlash - dt);
+      damageVignette.style.opacity = String(damageFlash / 0.25);
+    }
+
+    hudWave.textContent = enemies.wave;
+    hudScore.textContent = score;
+    hudHostiles.textContent = enemies.enemies.length;
+    hudKills.textContent = kills;
+    hudHp.textContent = playerHp;
+    hudArmor.textContent = playerArmor;
+    hudAcc.textContent = shotsFired > 0 ? `${Math.round((shotsHit / shotsFired) * 100)}%` : '100%';
+    hudStance.textContent = player.stance;
+    hudSpeed.textContent = `${player.speed.toFixed(1)} m/s`;
+    hudAmmo.textContent = weapons.active.ammo;
+    hudReloadBadge.classList.toggle('hidden', !weapons.isReloading);
+  }
+
+  composer.render();
+}
+
+animate();

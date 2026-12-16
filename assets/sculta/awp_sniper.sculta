@@ -1,0 +1,179 @@
+units("mm")
+
+# Accuracy International AWP / AWM Sniper Rifle — Smooth Machined High-Detail Model
+# +Y = muzzle direction, +Z = up, X = width (centered at 0)
+# Helper transform: rot(0, 90, 0) | rot(90, 0, 0) maps (x, y, z) -> (z, x, y)
+
+# 1. Olive-Drab Polymer Thumbhole Chassis (contoured side profile + thumbhole cutout)
+chassis_body = extrude2d([
+    (-355, -72), (-355, 8), (-240, 12), (-140, 10), (-45, 16),
+    (185, 16), (510, 12), (515, -4), (495, -22), (240, -32),
+    (115, -34), (70, -34), (42, -46), (26, -112), (-6, -116),
+    (-22, -74), (-52, -52), (-135, -48), (-220, -68), (-310, -78)
+  ], -21, 21, holes=[
+    [(-128, -32), (-54, -36), (-38, -22), (-42, -2), (-118, -4)]
+  ])
+  | rot(0, 90, 0) | rot(90, 0, 0)
+  | subsurf(levels=1, crease=true)
+  | cut([box(46, 20, 7, at=(0, 320 + i*36, -10)) | bevel("vertical", 2.0, segs=1) for i in range(4)])
+  | cut(cyl(18, 48, segs=24, axis="x", at=(0, 48, -42)))
+  | mat("ai_olive", color=(0.27, 0.34, 0.22), metallic=0.05, roughness=0.52)
+  | smooth(40)
+
+# Adjustable Cheekpiece, Steel Guide Posts & Knurled Thumbwheel
+cheekpiece = extrude2d([
+    (-295, 14), (-295, 28), (-245, 36), (-185, 34), (-165, 16)
+  ], -19, 19)
+  | rot(0, 90, 0) | rot(90, 0, 0)
+  | bevel("outer_rim", 3.5, segs=2)
+  | mat("ai_olive", color=(0.26, 0.33, 0.21), metallic=0.05, roughness=0.54)
+  | smooth(40)
+
+cheek_hardware = cyl(4, 24, segs=16, at=(0, -255, 8))
+  | add(cyl(4, 24, segs=16, at=(0, -205, 8)))
+  | add(cyl(10, 6, segs=24, axis="x", at=(21, -230, -2)))
+  | add([box(4, 2.2, 2.2, at=(22, -230 + 9.5*cos(i*30), -2 + 9.5*sin(i*30))) for i in range(12)])
+  | mat("gunmetal", color=(0.18, 0.19, 0.21), metallic=0.85, roughness=0.30)
+
+# Rubber Buttpad & Spacer Shims
+buttpad = extrude2d([
+    (-378, -74), (-378, 10), (-355, 8), (-355, -72)
+  ], -20, 20)
+  | rot(0, 90, 0) | rot(90, 0, 0)
+  | bevel("outer_rim", 3.0, segs=2)
+  | add([box(41, 4, 4, at=(0, -379, -64 + i*11)) for i in range(7)])
+  | mat("rubber_black", color=(0.12, 0.12, 0.13), metallic=0.02, roughness=0.82)
+  | smooth(35)
+
+# Rear Monopod / Buttspike & Sling Studs
+monopod = cyl(7, 36, segs=20, at=(0, -320, -90))
+  | add(cyl(10, 12, segs=24, at=(0, -320, -104)))
+  | add(cyl(4.5, 10, segs=16, at=(0, 485, -24)))
+  | mat("gunmetal", color=(0.18, 0.19, 0.21), metallic=0.85, roughness=0.30)
+  | smooth(35)
+
+# 2. Machined Octagonal/Cylindrical Steel Receiver Action
+receiver = cyl(21, 210, segs=24, axis="y", at=(0, 95, 22))
+  | add(box(38, 210, 24, at=(0, 95, 12)) | bevel("vertical", 3.0, segs=1))
+  | cut(box(24, 78, 18, at=(14, 102, 26)))
+  | mat("parkerized_steel", color=(0.20, 0.21, 0.23), metallic=0.82, roughness=0.34)
+  | smooth(30)
+
+# Polished Bolt Body, Shroud, Swept Handle & Teardrop Knob
+bolt_body = cyl(11, 185, segs=24, axis="y", at=(0, 88, 22))
+  | add(revolve([(14, 0), (16, 12), (12, 24), (0, 26)], segs=24) | rot(90, 0, 0) | move(0, -12, 22))
+  | mat("stainless_bolt", color=(0.68, 0.70, 0.72), metallic=0.92, roughness=0.18)
+  | smooth(40)
+
+bolt_handle = tube([
+    (12, 16, 22), (24, 12, 19), (34, 4, 12), (42, -6, 2)
+  ], r=4.2)
+  | add(revolve([(0, 0), (8.5, 6), (9.5, 14), (6, 22), (0, 25)], segs=24) | rot(125, 0, -25) | move(42, -6, 2))
+  | mat("parkerized_steel", color=(0.20, 0.21, 0.23), metallic=0.85, roughness=0.28)
+  | smooth(40)
+
+# 3. Heavy Fluted Free-Floated Match Barrel & 2-Chamber Muzzle Brake
+barrel = revolve([
+    (16.5, 0), (16.5, 45), (14.5, 95), (12.8, 320), (11.8, 600), (0, 600), (0, 0)
+  ], segs=32)
+  | rot(-90, 0, 0)
+  | move(0, 200, 22)
+  | cut([cyl(2.4, 440, segs=12, axis="y", at=(12.2*cos(i*60), 470, 22 + 12.2*sin(i*60))) for i in range(6)])
+  | mat("parkerized_steel", color=(0.18, 0.19, 0.21), metallic=0.88, roughness=0.28)
+  | smooth(35)
+
+muzzle_brake = box(32, 74, 24, at=(0, 835, 22))
+  | bevel("vertical", 4.0, segs=1)
+  | bevel("top_rim", 2.0, segs=1)
+  | cut(box(38, 16, 14, at=(0, 822, 22)) | bevel("vertical", 2.0, segs=1))
+  | cut(box(38, 16, 14, at=(0, 846, 22)) | bevel("vertical", 2.0, segs=1))
+  | cut(cyl(5.2, 80, segs=20, axis="y", at=(0, 835, 22)))
+  | mat("parkerized_steel", color=(0.16, 0.17, 0.19), metallic=0.90, roughness=0.26)
+
+# 4. Detachable AICS Box Magazine, Trigger Guard & 2-Stage Trigger
+magazine = box(24, 78, 72, at=(0, 128, -56))
+  | bevel("vertical", 2.5, segs=1)
+  | add(box(27, 84, 8, at=(0, 128, -94)) | bevel("bottom_rim", 1.5, segs=1))
+  | cut([cyl(2.2, 28, segs=12, axis="x", at=(0, 148, -48 - i*14)) for i in range(3)])
+  | mat("parkerized_steel", color=(0.18, 0.19, 0.21), metallic=0.75, roughness=0.38)
+
+trigger_guard = extrude2d([
+    (12, -24), (82, -24), (82, -32), (68, -54), (24, -54), (12, -32)
+  ], -7, 7, holes=[
+    [(24, -30), (70, -30), (62, -48), (30, -48)]
+  ])
+  | rot(0, 90, 0) | rot(90, 0, 0)
+  | bevel("outer_rim", 1.2, segs=1)
+  | mat("parkerized_steel", color=(0.18, 0.19, 0.21), metallic=0.80, roughness=0.32)
+
+match_trigger = extrude2d([
+    (46, -24), (50, -24), (46, -38), (48, -46), (43, -45), (41, -36)
+  ], -2.2, 2.2)
+  | rot(0, 90, 0) | rot(90, 0, 0)
+  | mat("stainless_bolt", color=(0.72, 0.74, 0.76), metallic=0.92, roughness=0.18)
+
+# 5. 20 MOA Picatinny Base, Spuhr-Style Dual Rings (with 12 Torx Screws) & Bubble Level
+scope_rail = box(21, 185, 7, at=(0, 96, 46))
+  | add([box(21, 5.2, 4.5, at=(0, 10 + i*10, 51)) for i in range(18)])
+  | mat("parkerized_steel", color=(0.16, 0.17, 0.19), metallic=0.85, roughness=0.30)
+
+scope_mount = box(28, 128, 12, at=(0, 96, 58))
+  | bevel("vertical", 2.0, segs=1)
+  | add(cyl(22, 24, segs=28, axis="y", at=(0, 48, 82)))
+  | add(cyl(22, 24, segs=28, axis="y", at=(0, 144, 82)))
+  | add(cyl(2.2, 6, segs=12, at=(15, 40, 102)))
+  | add(cyl(2.2, 6, segs=12, at=(15, 56, 102)))
+  | add(cyl(2.2, 6, segs=12, at=(-15, 40, 102)))
+  | add(cyl(2.2, 6, segs=12, at=(-15, 56, 102)))
+  | add(cyl(2.2, 6, segs=12, at=(15, 136, 102)))
+  | add(cyl(2.2, 6, segs=12, at=(15, 152, 102)))
+  | add(cyl(2.2, 6, segs=12, at=(-15, 136, 102)))
+  | add(cyl(2.2, 6, segs=12, at=(-15, 152, 102)))
+  | mat("parkerized_steel", color=(0.15, 0.16, 0.18), metallic=0.88, roughness=0.28)
+
+# 6. High-Power Sniper Scope (Schmidt & Bender PM II style)
+scope_tube = revolve([
+    (0, 0), (22, 0), (23, 35), (21, 55), (17, 72),
+    (17, 175), (24, 215), (28, 255), (28, 330), (25, 330), (25, 305), (0, 305), (0, 0)
+  ], segs=36)
+  | rot(-90, 0, 0)
+  | move(0, -45, 82)
+  | mat("scope_matte", color=(0.13, 0.14, 0.15), metallic=0.65, roughness=0.35)
+  | smooth(40)
+
+# Scope Saddle, Knurled Elevation/Windage/Parallax Turrets & Throw Lever
+scope_saddle = box(36, 36, 36, at=(0, 96, 82))
+  | bevel("vertical", 3.0, segs=1)
+  | add(cyl(16, 20, segs=28, at=(0, 96, 108)))
+  | add([box(3, 34, 16) | rot(0, 0, i*15) | move(0, 96, 110) for i in range(12)])
+  | add(cyl(13, 18, segs=24, axis="x", at=(24, 96, 82)))
+  | add(cyl(14, 16, segs=24, axis="x", at=(-24, 96, 82)))
+  | add(cyl(3.2, 18, segs=12, at=(18, 20, 94)) | rot(0, -25, 0))
+  | mat("scope_matte", color=(0.15, 0.16, 0.17), metallic=0.75, roughness=0.32)
+
+# Multi-coated Emerald Objective & Ocular Lenses
+scope_lenses = cyl(24, 3, segs=28, axis="y", at=(0, 265, 82))
+  | add(cyl(19, 3, segs=28, axis="y", at=(0, -43, 82)))
+  | mat("emerald_lens", color=(0.08, 0.48, 0.36), metallic=0.80, roughness=0.06, alpha=0.85)
+
+# 7. Folding Harris-Style Bipod with Helical Tension Springs & Rubber Feet
+bipod_base = box(36, 44, 16, at=(0, 482, -26))
+  | bevel("vertical", 3.0, segs=1)
+  | mat("parkerized_steel", color=(0.16, 0.17, 0.19), metallic=0.85, roughness=0.30)
+
+bipod_legs = cyl(6.5, 130, segs=20, at=(0, 0, -65))
+  | add(cyl(4.8, 70, segs=16, at=(0, 0, -145)))
+  | add(cyl(10, 14, segs=20, at=(0, 0, -182)))
+  | add(cyl(8.5, 16, segs=20, at=(0, 0, -120)))
+  | rot(18, -24, 0)
+  | move(16, 482, -28)
+  | mirror("x")
+  | mat("parkerized_steel", color=(0.16, 0.17, 0.19), metallic=0.85, roughness=0.30)
+  | smooth(35)
+
+# Actual 3D Helical Tension Springs on Bipod
+bipod_springs = thread(4.2, 5.2, 4.5, 10)
+  | rot(18, -24, 0)
+  | move(14, 466, -34)
+  | mirror("x")
+  | mat("stainless_bolt", color=(0.60, 0.62, 0.65), metallic=0.90, roughness=0.22)
