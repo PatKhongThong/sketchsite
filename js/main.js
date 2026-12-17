@@ -226,6 +226,12 @@ let playerArmor = 50;
 let flashbangs = 2;
 let flashTemplate = null;
 const activeFlashbangs = [];
+const barrels = [];
+const woodBarricades = [];
+const pickups = [];
+let killStreak = 0;
+let streakTimer = 0;
+let slowMoTimer = 0;
 let damageFlash = 0;
 let hitmarkerTimer = 0;
 let wallTuckSmooth = 0;
@@ -378,16 +384,18 @@ function placeScultaProp(template, x, z, rotY = 0, scale = 1, addCollider = true
 
 async function buildArenaAndLoad() {
   const gltfLoader = new GLTFLoader();
-  const [barrierGltf, wallGltf, crateGltf, treeGltf, flashGltf] = await Promise.all([
+  const [barrierGltf, wallGltf, crateGltf, treeGltf, flashGltf, barrelGltf, woodGltf] = await Promise.all([
     gltfLoader.loadAsync('assets/models/barrier.glb'),
     gltfLoader.loadAsync('assets/models/wall.glb'),
     gltfLoader.loadAsync('assets/models/crate.glb'),
     gltfLoader.loadAsync('assets/models/tree.glb'),
-    gltfLoader.loadAsync('assets/models/flashbang.glb')
+    gltfLoader.loadAsync('assets/models/flashbang.glb'),
+    gltfLoader.loadAsync('assets/models/explosive_barrel.glb'),
+    gltfLoader.loadAsync('assets/models/wood_barricade.glb')
   ]);
   flashTemplate = flashGltf.scene;
 
-  [barrierGltf, wallGltf, crateGltf, treeGltf].forEach((g) => {
+  [barrierGltf, wallGltf, crateGltf, treeGltf, barrelGltf, woodGltf].forEach((g) => {
     g.scene.traverse((o) => {
       if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; }
     });
@@ -435,6 +443,53 @@ async function buildArenaAndLoad() {
     { x: -18, z: -38, s: 0.85 }, { x: 18, z: -38, s: 0.9 }
   ];
   for (const t of treeSpots) placeScultaProp(treeGltf.scene, t.x, t.z, Math.random() * 6.28, t.s, false);
+
+  // 6. Explosive Red Hazard Barrels
+  const barrelSpots = [
+    { x: -8.5, z: -3 }, { x: 8.5, z: -3 },
+    { x: -13, z: -15 }, { x: 13, z: -15 },
+    { x: 0, z: -22 }, { x: -6, z: -30 }, { x: 6, z: -30 }
+  ];
+  for (const bp of barrelSpots) {
+    const bObj = barrelGltf.scene.clone();
+    bObj.position.set(bp.x, 0, bp.z);
+    scene.add(bObj);
+    bObj.updateMatrixWorld(true);
+    const colBox = new THREE.Box3().setFromObject(bObj);
+    colliders.push(colBox);
+    const barrelRef = { root: bObj, hp: 35, exploded: false, colBox, pos: new THREE.Vector3(bp.x, 0.5, bp.z), meshes: [] };
+    bObj.traverse((o) => {
+      if (o.isMesh) {
+        o.userData.barrelRef = barrelRef;
+        envHitMeshes.push(o);
+        barrelRef.meshes.push(o);
+      }
+    });
+    barrels.push(barrelRef);
+  }
+
+  // 7. Breachable Wooden Doorway Barricades
+  const woodSpots = [
+    { x: -8, z: -10 }, { x: 8, z: -10 },
+    { x: -3.5, z: -24 }, { x: 3.5, z: -24 }
+  ];
+  for (const wp of woodSpots) {
+    const wObj = woodGltf.scene.clone();
+    wObj.position.set(wp.x, 0, wp.z);
+    scene.add(wObj);
+    wObj.updateMatrixWorld(true);
+    const colBox = new THREE.Box3().setFromObject(wObj);
+    colliders.push(colBox);
+    const woodRef = { root: wObj, hp: 55, broken: false, colBox, pos: new THREE.Vector3(wp.x, 1.2, wp.z), meshes: [] };
+    wObj.traverse((o) => {
+      if (o.isMesh) {
+        o.userData.woodRef = woodRef;
+        envHitMeshes.push(o);
+        woodRef.meshes.push(o);
+      }
+    });
+    woodBarricades.push(woodRef);
+  }
 
   await Promise.all([weapons.loadAll(), enemies.loadAssets()]);
   weapons.setLoadout(selectedPrimary, selectedSecondary);
@@ -516,6 +571,79 @@ function throwFlashbang() {
 const raycaster = new THREE.Raycaster();
 const tuckRay = new THREE.Raycaster();
 
+function spawnPickup(pos) {
+  const mesh = new THREE.Mesh(
+    new THREE.OctahedronGeometry(0.24, 0),
+    new THREE.MeshBasicMaterial({ color: 0x3fb950 })
+  );
+  mesh.position.set(pos.x, 0.55, pos.z);
+  scene.add(mesh);
+  pickups.push({ mesh, life: 18 });
+}
+
+function registerKill(res) {
+  killStreak += 1;
+  streakTimer = 4.2;
+  sound.playKillConfirm(killStreak);
+  if (killStreak >= 3) {
+    slowMoTimer = 2.2;
+  }
+  if (res.role === 'juggernaut' && res.pos) {
+    spawnPickup(res.pos);
+  }
+  if (enemies.enemies.length === 0) {
+    const nextWave = enemies.wave + 1;
+    playerArmor = Math.min(50, playerArmor + 25);
+    playerHp = Math.min(100, playerHp + 20);
+    flashbangs = Math.min(3, flashbangs + 1);
+    enemies.spawnWave(nextWave);
+  }
+}
+
+function breakWoodBarricade(wRef) {
+  if (wRef.broken) return;
+  wRef.broken = true;
+  scene.remove(wRef.root);
+  const cIdx = colliders.indexOf(wRef.colBox);
+  if (cIdx !== -1) colliders.splice(cIdx, 1);
+  for (const m of wRef.meshes) {
+    const eIdx = envHitMeshes.indexOf(m);
+    if (eIdx !== -1) envHitMeshes.splice(eIdx, 1);
+  }
+  sound.playWoodShatter();
+  vfx.spawnImpactSparks(wRef.pos, new THREE.Vector3(0, 1, 0), false);
+}
+
+function detonateBarrel(bRef) {
+  if (bRef.exploded) return;
+  bRef.exploded = true;
+  scene.remove(bRef.root);
+  const cIdx = colliders.indexOf(bRef.colBox);
+  if (cIdx !== -1) colliders.splice(cIdx, 1);
+  for (const m of bRef.meshes) {
+    const eIdx = envHitMeshes.indexOf(m);
+    if (eIdx !== -1) envHitMeshes.splice(eIdx, 1);
+  }
+
+  sound.playExplosion();
+  vfx.spawnMuzzleFlash(bRef.pos.clone().add(new THREE.Vector3(0, 0.4, 0)));
+  vfx.spawnImpactSparks(bRef.pos, new THREE.Vector3(0, 1, 0), false);
+  vfx.spawnImpactSparks(bRef.pos, new THREE.Vector3(1, 0.6, 0), true);
+  player.addRecoil(0.055, (Math.random() - 0.5) * 0.04);
+
+  const blastKills = enemies.blastNear(bRef.pos, 8.5, 250);
+  for (const k of blastKills) registerKill(k);
+
+  for (const w of woodBarricades) {
+    if (!w.broken && w.pos.distanceTo(bRef.pos) < 6.0) breakWoodBarricade(w);
+  }
+  for (const other of barrels) {
+    if (!other.exploded && other.pos.distanceTo(bRef.pos) < 6.5) {
+      setTimeout(() => detonateBarrel(other), 110);
+    }
+  }
+}
+
 function tryFire() {
   if (!weapons.canFire()) {
     if (weapons.active && weapons.active.ammo === 0 && !weapons.isReloading) {
@@ -576,13 +704,19 @@ function tryFire() {
         const res = enemies.damageEnemy(hit.object.userData.targetRef, w.cfg.damage, isHead);
         vfx.spawnImpactSparks(hit.point, normal, true);
 
-        if (res.killed && enemies.enemies.length === 0) {
-          const nextWave = enemies.wave + 1;
-          playerArmor = Math.min(50, playerArmor + 25);
-          playerHp = Math.min(100, playerHp + 20);
-          flashbangs = Math.min(3, flashbangs + 1);
-          enemies.spawnWave(nextWave);
+        if (res.killed) {
+          registerKill(res);
         }
+      } else if (hit.object.userData.barrelRef) {
+        vfx.spawnImpactSparks(hit.point, normal, false);
+        const bRef = hit.object.userData.barrelRef;
+        bRef.hp -= w.cfg.damage;
+        if (bRef.hp <= 0) detonateBarrel(bRef);
+      } else if (hit.object.userData.woodRef) {
+        vfx.spawnImpactSparks(hit.point, normal, false);
+        const wRef = hit.object.userData.woodRef;
+        wRef.hp -= w.cfg.damage;
+        if (wRef.hp <= 0) breakWoodBarricade(wRef);
       } else {
         vfx.spawnImpactSparks(hit.point, normal, false);
       }
@@ -656,9 +790,18 @@ function animate() {
         tryFire();
       }
 
+      if (streakTimer > 0) {
+        streakTimer -= dt;
+        if (streakTimer <= 0) killStreak = 0;
+      }
+      if (slowMoTimer > 0) {
+        slowMoTimer = Math.max(0, slowMoTimer - dt);
+      }
+      const worldDt = slowMoTimer > 0 ? dt * 0.45 : dt;
+
       const wCfg = weapons.active.cfg;
       const stats = weapons.getActiveStats();
-      const targetFov = THREE.MathUtils.lerp(player.baseFov, stats.adsFov, weapons.adsFactor);
+      const targetFov = THREE.MathUtils.lerp(player.baseFov, stats.adsFov, weapons.adsFactor) - (slowMoTimer > 0 ? 5 : 0);
 
       player.update(dt, weapons.adsFactor, targetFov);
 
@@ -670,8 +813,27 @@ function animate() {
       wallTuckSmooth = THREE.MathUtils.lerp(wallTuckSmooth, targetTuck, 1 - Math.exp(-16 * dt));
 
       weapons.update(dt, rightMouseDown, player.speed, player.stance, player.leanAmount, wallTuckSmooth);
-      enemies.update(dt, player.position, envHitMeshes, handleEnemyFire);
-      vfx.update(dt);
+      enemies.update(worldDt, player.position, envHitMeshes, handleEnemyFire);
+      vfx.update(worldDt);
+
+      // Update Supply Pickups
+      for (let i = pickups.length - 1; i >= 0; i--) {
+        const pk = pickups[i];
+        pk.life -= dt;
+        pk.mesh.rotation.y += dt * 2.5;
+        pk.mesh.position.y = 0.55 + Math.sin(clock.elapsedTime * 3.5) * 0.12;
+        if (pk.mesh.position.distanceTo(player.position) < 1.6) {
+          playerHp = Math.min(100, playerHp + 35);
+          playerArmor = Math.min(50, playerArmor + 25);
+          flashbangs = Math.min(3, flashbangs + 1);
+          sound.playPickup();
+          scene.remove(pk.mesh);
+          pickups.splice(i, 1);
+        } else if (pk.life <= 0) {
+          scene.remove(pk.mesh);
+          pickups.splice(i, 1);
+        }
+      }
 
       const showLaser = stats.laser && !wCfg.isScoped && !weapons.isReloading && player.stance !== 'SPRINT' && wallTuckSmooth < 0.4;
       laserLine.visible = showLaser;

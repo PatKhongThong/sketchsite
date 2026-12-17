@@ -41,29 +41,40 @@ export class EnemyManager {
 
   spawnWave(waveNum) {
     this.wave = waveNum;
-    const count = Math.min(SPAWN_SPOTS.length, 4 + waveNum * 2);
+    const count = Math.min(SPAWN_SPOTS.length, 5 + waveNum * 2);
     const shuffled = [...SPAWN_SPOTS].sort(() => Math.random() - 0.5);
     for (let i = 0; i < count; i++) {
-      this._spawnOperative(shuffled[i]);
+      let role = 'rifleman';
+      if (i % 3 === 1) role = 'rusher';
+      if (i === 0 && waveNum >= 2) role = 'juggernaut';
+      this._spawnOperative(shuffled[i], role);
     }
   }
 
-  _spawnOperative(spot) {
+  _spawnOperative(spot, role) {
     const root = this.template.clone();
-    root.scale.setScalar(1.06);
+    const baseScale = role === 'juggernaut' ? 1.36 : role === 'rusher' ? 0.98 : 1.06;
+    root.scale.setScalar(baseScale);
     root.position.set(spot.x, 0, spot.z);
     this.scene.add(root);
 
-    const maxHp = 90 + this.wave * 15;
+    const maxHp = role === 'juggernaut'
+      ? 260 + this.wave * 30
+      : role === 'rusher'
+        ? 65 + this.wave * 10
+        : 90 + this.wave * 15;
+
     const enemy = {
       root,
+      role,
+      baseScale,
       hp: maxHp,
       maxHp,
       anchor: new THREE.Vector3(spot.x, 0, spot.z),
       strafePhase: Math.random() * Math.PI * 2,
-      strafeAmp: 1.2 + Math.random() * 1.4,
-      strafeSpeed: 1.1 + Math.random() * 0.6,
-      fireCooldown: 1.0 + Math.random() * 1.5,
+      strafeAmp: role === 'rusher' ? 0.6 : 1.4 + Math.random() * 1.4,
+      strafeSpeed: role === 'rusher' ? 2.4 : 1.1 + Math.random() * 0.6,
+      fireCooldown: 0.9 + Math.random() * 1.4,
       flashTimer: 0,
       stunTimer: 0,
       meshes: []
@@ -71,6 +82,11 @@ export class EnemyManager {
 
     root.traverse((obj) => {
       if (obj.isMesh) {
+        // Tint Juggernaut armor gold-bronze & Rusher visor bright orange
+        if (role === 'juggernaut' && obj.name === 'torso') {
+          obj.material = obj.material.clone();
+          obj.material.color.setHex(0x52452d);
+        }
         obj.userData.targetRef = enemy;
         obj.userData.isHead = obj.name === 'head_helmet' || obj.name === 'visor_glow';
         this.hitMeshes.push(obj);
@@ -87,10 +103,26 @@ export class EnemyManager {
     enemy.flashTimer = 0.09;
 
     if (enemy.hp <= 0) {
+      const pos = enemy.root.position.clone();
+      const role = enemy.role;
       this._beginFall(enemy, isHeadshot);
-      return { killed: true, dmg, isHeadshot };
+      return { killed: true, dmg, isHeadshot, pos, role };
     }
     return { killed: false, dmg, isHeadshot };
+  }
+
+  blastNear(origin, radius = 8.5, maxDamage = 240) {
+    const results = [];
+    const snapshot = [...this.enemies];
+    for (const e of snapshot) {
+      const d = e.root.position.distanceTo(origin);
+      if (d <= radius) {
+        const falloff = 1 - (d / radius) * 0.65;
+        const res = this.damageEnemy(e, maxDamage * falloff, false);
+        if (res.killed) results.push(res);
+      }
+    }
+    return results;
   }
 
   _beginFall(enemy, isHeadshot) {
@@ -103,9 +135,9 @@ export class EnemyManager {
 
     this.dyingEnemies.push({
       root: enemy.root,
-      timer: 1.35,
+      timer: 1.4,
       fallProgress: 0,
-      kickSpeed: isHeadshot ? 3.2 : 1.8
+      kickSpeed: isHeadshot ? 3.6 : 2.1
     });
   }
 
@@ -128,24 +160,37 @@ export class EnemyManager {
         continue;
       }
 
-      e.strafePhase += dt * e.strafeSpeed;
-      e.root.position.x = e.anchor.x + Math.sin(e.strafePhase) * e.strafeAmp;
-
       const dx = playerPos.x - e.root.position.x;
       const dz = playerPos.z - e.root.position.z;
+      const distToPlayer = Math.hypot(dx, dz) || 0.001;
+
+      if (e.role === 'rusher' && distToPlayer > 4.2 && distToPlayer < 36) {
+        // Rusher aggressively closes distance
+        const rushSpeed = 4.4;
+        e.root.position.x += (dx / distToPlayer) * rushSpeed * dt;
+        e.root.position.z += (dz / distToPlayer) * rushSpeed * dt;
+      } else {
+        e.strafePhase += dt * e.strafeSpeed;
+        e.root.position.x = e.anchor.x + Math.sin(e.strafePhase) * e.strafeAmp;
+        if (e.role === 'juggernaut' && distToPlayer > 9) {
+          e.root.position.z += (dz / distToPlayer) * 1.1 * dt;
+        }
+      }
+
       e.root.rotation.y = Math.atan2(dx, dz);
 
       if (e.flashTimer > 0) {
         e.flashTimer -= dt;
-        e.root.scale.setScalar(1.12);
+        e.root.scale.setScalar(e.baseScale * 1.07);
       } else {
-        e.root.scale.setScalar(1.06);
+        e.root.scale.setScalar(e.baseScale);
       }
 
       e.fireCooldown -= dt;
       if (e.fireCooldown <= 0) {
-        e.fireCooldown = Math.max(0.55, 1.8 - this.wave * 0.12) + Math.random() * 0.7;
-        const eyeOrigin = new THREE.Vector3(e.root.position.x, 1.48, e.root.position.z);
+        const baseCd = e.role === 'juggernaut' ? 0.65 : e.role === 'rusher' ? 0.85 : 1.5;
+        e.fireCooldown = Math.max(0.45, baseCd - this.wave * 0.08) + Math.random() * 0.55;
+        const eyeOrigin = new THREE.Vector3(e.root.position.x, 1.48 * e.baseScale, e.root.position.z);
         const targetPos = new THREE.Vector3(playerPos.x, playerPos.y + 1.45, playerPos.z);
         const dir = new THREE.Vector3().subVectors(targetPos, eyeOrigin);
         const dist = dir.length();
@@ -161,7 +206,6 @@ export class EnemyManager {
       }
     }
 
-    // Update falling eliminated operatives
     for (let i = this.dyingEnemies.length - 1; i >= 0; i--) {
       const d = this.dyingEnemies[i];
       d.timer -= dt;

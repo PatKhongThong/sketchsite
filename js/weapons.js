@@ -171,7 +171,7 @@ export const WEAPON_CONFIGS = {
     ejectLocal: new THREE.Vector3(0.022, 0.024, -0.14),
     holoPos: new THREE.Vector3(0, 0.079, -0.145),
     mounts: {
-      optic: new THREE.Vector3(0, 0.076, -0.145),
+      optic: new THREE.Vector3(0, 0.079, -0.145),
       grip: new THREE.Vector3(0, -0.025, -0.242),
       rail: new THREE.Vector3(0.026, 0.022, -0.245)
     },
@@ -202,7 +202,7 @@ export const WEAPON_CONFIGS = {
     ejectLocal: new THREE.Vector3(0.020, 0.026, -0.14),
     holoPos: null,
     mounts: {
-      optic: new THREE.Vector3(0, 0.068, -0.115),
+      optic: new THREE.Vector3(0, 0.0725, -0.115),
       grip: new THREE.Vector3(0, -0.005, -0.30),
       rail: new THREE.Vector3(0.024, 0.018, -0.32)
     },
@@ -264,7 +264,7 @@ export const WEAPON_CONFIGS = {
     ejectLocal: new THREE.Vector3(0, -0.06, -0.08),
     holoPos: null,
     mounts: {
-      optic: new THREE.Vector3(0, 0.084, -0.145),
+      optic: new THREE.Vector3(0, 0.088, -0.145),
       grip: new THREE.Vector3(0, -0.04, -0.08),
       rail: new THREE.Vector3(0.024, 0.042, -0.16)
     },
@@ -295,7 +295,7 @@ export const WEAPON_CONFIGS = {
     ejectLocal: new THREE.Vector3(0.022, 0.022, -0.12),
     holoPos: null,
     mounts: {
-      optic: new THREE.Vector3(0, 0.064, -0.11),
+      optic: new THREE.Vector3(0, 0.067, -0.11),
       grip: new THREE.Vector3(0, -0.018, -0.295),
       rail: new THREE.Vector3(0.022, 0.012, -0.34)
     },
@@ -388,7 +388,7 @@ export const WEAPON_CONFIGS = {
     ejectLocal: new THREE.Vector3(0.016, 0.030, -0.095),
     holoPos: null,
     mounts: {
-      optic: new THREE.Vector3(0, 0.058, -0.06),
+      optic: new THREE.Vector3(0, 0.064, -0.06),
       grip: new THREE.Vector3(0, -0.02, -0.02),
       rail: new THREE.Vector3(0, -0.002, -0.135)
     },
@@ -419,7 +419,7 @@ export const WEAPON_CONFIGS = {
     ejectLocal: new THREE.Vector3(0.018, 0.032, -0.075),
     holoPos: null,
     mounts: {
-      optic: new THREE.Vector3(0, 0.068, -0.115),
+      optic: new THREE.Vector3(0, 0.072, -0.115),
       grip: new THREE.Vector3(0, -0.02, -0.02),
       rail: new THREE.Vector3(0, -0.004, -0.155)
     },
@@ -570,6 +570,9 @@ export class WeaponManager {
         optic_mount: root.getObjectByName('optic_mount'),
         rmr_hood: root.getObjectByName('rmr_hood'),
         rmr_glass: root.getObjectByName('rmr_glass'),
+        rear_sight: root.getObjectByName('rear_sight'),
+        front_sight: root.getObjectByName('front_sight'),
+        sights: root.getObjectByName('sights'),
         foregrip: root.getObjectByName('foregrip'),
         bipod_legs: root.getObjectByName('bipod_legs'),
         bipod_springs: root.getObjectByName('bipod_springs')
@@ -663,6 +666,9 @@ export class WeaponManager {
       if (p.rmr_glass) p.rmr_glass.visible = showRmr;
       if (w.holoDot) w.holoDot.visible = showRmr;
     } else if (wepId !== 'awp') {
+      if (p.rear_sight) p.rear_sight.visible = sel.optic === 'clean';
+      if (p.front_sight && wepId === 'm4') p.front_sight.visible = sel.optic === 'clean';
+      if (p.sights) p.sights.visible = sel.optic === 'clean';
       if (sel.optic === 'eotech') m.eotech.visible = true;
       if (sel.optic === 'acog') m.acog.visible = true;
       if (sel.optic === 'reddot') m.reddot.visible = true;

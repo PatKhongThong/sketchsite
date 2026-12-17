@@ -1,0 +1,15 @@
+units("m")
+
+# Breachable Wooden Barricade Plank Wall (for CQB Doorways)
+frame = box(2.40, 0.12, 2.60, at=(0, 0, 1.30))
+  | cut(box(2.16, 0.20, 2.36, at=(0, 0, 1.30)))
+  | mat("wood_frame", color=(0.28, 0.18, 0.10), roughness=0.82)
+
+planks = [box(2.14, 0.06, 0.24, at=(0, 0, 0.28 + i*0.29)) for i in range(8)]
+  | mat("wood_plank", color=(0.56, 0.38, 0.20), roughness=0.78)
+
+cross_x = box(2.60, 0.08, 0.14)
+  | rot(0, 42, 0)
+  | add(box(2.60, 0.08, 0.14) | rot(0, -42, 0))
+  | move(0, 0, 1.30)
+  | mat("tape_yellow", color=(0.90, 0.65, 0.12), roughness=0.55)

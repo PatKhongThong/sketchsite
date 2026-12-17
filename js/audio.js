@@ -193,4 +193,78 @@ export class SoundEngine {
     osc.start(now);
     osc.stop(now + 0.1);
   }
+
+  playKillConfirm(streak = 1) {
+    this._ensure();
+    const now = this.ctx.currentTime;
+    const notes = [523.25, 587.33, 659.25, 783.99, 1046.5];
+    const freq = notes[Math.min(notes.length - 1, Math.max(0, streak - 1))];
+    const osc = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(freq, now);
+    osc.frequency.exponentialRampToValueAtTime(freq * 1.25, now + 0.14);
+    g.gain.setValueAtTime(0.28, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+    osc.connect(g).connect(this.master);
+    osc.start(now);
+    osc.stop(now + 0.25);
+  }
+
+  playExplosion() {
+    this._ensure();
+    const now = this.ctx.currentTime;
+    const sub = this.ctx.createOscillator();
+    const sG = this.ctx.createGain();
+    sub.type = 'sine';
+    sub.frequency.setValueAtTime(95, now);
+    sub.frequency.exponentialRampToValueAtTime(22, now + 0.75);
+    sG.gain.setValueAtTime(1.0, now);
+    sG.gain.exponentialRampToValueAtTime(0.001, now + 0.85);
+    sub.connect(sG).connect(this.master);
+    sub.start(now);
+    sub.stop(now + 0.88);
+
+    const blast = this.ctx.createBufferSource();
+    blast.buffer = this._noiseBuffer(0.95);
+    const lp = this.ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(1400, now);
+    lp.frequency.exponentialRampToValueAtTime(140, now + 0.9);
+    const bG = this.ctx.createGain();
+    bG.gain.setValueAtTime(0.85, now);
+    bG.gain.exponentialRampToValueAtTime(0.001, now + 0.95);
+    blast.connect(lp).connect(bG).connect(this.master);
+    blast.start(now);
+  }
+
+  playWoodShatter() {
+    this._ensure();
+    const now = this.ctx.currentTime;
+    const noise = this.ctx.createBufferSource();
+    noise.buffer = this._noiseBuffer(0.18);
+    const bp = this.ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.value = 1100;
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.45, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+    noise.connect(bp).connect(g).connect(this.master);
+    noise.start(now);
+  }
+
+  playPickup() {
+    this._ensure();
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(660, now);
+    osc.frequency.setValueAtTime(880, now + 0.06);
+    g.gain.setValueAtTime(0.22, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+    osc.connect(g).connect(this.master);
+    osc.start(now);
+    osc.stop(now + 0.2);
+  }
 }
