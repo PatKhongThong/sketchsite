@@ -484,20 +484,32 @@ export class WeaponManager {
     const polymer = new THREE.MeshStandardMaterial({ color: 0x141619, roughness: 0.72 });
     const redMat = new THREE.MeshBasicMaterial({ color: 0xff3b30 });
 
-    // Cloned Sculta optics
+    // Cloned Sculta optics with built-in glowing aiming reticles
     const eotech = this.opticTemplates.eotech.clone();
+    const eoDot = new THREE.Mesh(new THREE.SphereGeometry(0.0010, 8, 8), redMat);
+    eoDot.position.set(0, 0.002, 0);
+    eotech.add(eoDot);
     eotech.position.copy(cfg.mounts.optic);
     eotech.visible = false;
 
     const acog = this.opticTemplates.acog.clone();
+    const acDot = new THREE.Mesh(new THREE.SphereGeometry(0.0009, 8, 8), redMat);
+    acDot.position.set(0, 0, 0.06);
+    acog.add(acDot);
     acog.position.copy(cfg.mounts.optic);
     acog.visible = false;
 
     const reddot = this.opticTemplates.reddot.clone();
+    const rdDot = new THREE.Mesh(new THREE.SphereGeometry(0.0010, 8, 8), redMat);
+    rdDot.position.set(0, 0.004, 0);
+    reddot.add(rdDot);
     reddot.position.copy(cfg.mounts.optic);
     reddot.visible = false;
 
     const scope = this.opticTemplates.scope.clone();
+    const scDot = new THREE.Mesh(new THREE.SphereGeometry(0.0009, 8, 8), redMat);
+    scDot.position.set(0, 0, 0.08);
+    scope.add(scDot);
     scope.position.copy(cfg.mounts.optic);
     scope.visible = false;
 
@@ -694,6 +706,41 @@ export class WeaponManager {
     m.flashMod.visible = sel.rail === 'flashlight';
   }
 
+  getActiveAdsPos() {
+    const w = this.active;
+    if (!w) return new THREE.Vector3(0, -0.06, -0.25);
+    const id = w.cfg.id;
+    const selOptic = this.attachments[id]?.optic;
+
+    // Iron sights / Clean rail heights
+    if (selOptic === 'clean') {
+      const ironY = {
+        scar: -0.058,
+        ak47: -0.052,
+        mp5sd: -0.050,
+        p90: -0.066,
+        m4: -0.055,
+        glock19: -0.040,
+        usps: -0.042,
+        deagle: -0.049
+      }[id] ?? w.cfg.adsPos.y;
+      return new THREE.Vector3(0, ironY, w.cfg.adsPos.z);
+    }
+
+    // Built-in optics
+    if ((id === 'scar' && selOptic === 'eotech') ||
+        (id === 'mp5sd' && selOptic === 'reddot') ||
+        (id === 'glock19' && selOptic === 'rmr') ||
+        id === 'awp') {
+      return w.cfg.adsPos.clone();
+    }
+
+    // Standalone Sculta optics mounted at cfg.mounts.optic
+    const opticOffset = selOptic === 'reddot' ? 0.004 : selOptic === 'eotech' ? 0.002 : 0.0;
+    const targetY = -(w.cfg.mounts.optic.y + opticOffset);
+    return new THREE.Vector3(0, targetY, w.cfg.adsPos.z);
+  }
+
   getStatsFor(wepId) {
     const w = this.weapons[wepId];
     if (!w) return { damage: 40, rpm: 600, control: 70, mobility: 75, adsFov: 60, recoilMult: 1, adsSpeed: 1, hipMult: 1, laser: false, flashlight: false };
@@ -824,7 +871,9 @@ export class WeaponManager {
     const targetAds = (aiming && !this.isReloading && stance !== 'SPRINT') ? 1 : 0;
     this.adsFactor = THREE.MathUtils.lerp(this.adsFactor, targetAds, 1 - Math.exp(-18 * stats.adsSpeed * dt));
 
-    w.root.visible = w.cfg.isScoped ? this.adsFactor < 0.72 : true;
+    const selOptic = this.attachments[w.cfg.id]?.optic;
+    const isMagnified = w.cfg.isScoped || selOptic === 'acog' || selOptic === 'scope';
+    w.root.visible = isMagnified ? this.adsFactor < 0.72 : true;
 
     if (this.isReloading) {
       this.reloadTimer -= dt;
@@ -889,7 +938,7 @@ export class WeaponManager {
     this.recoilOffsetZ = THREE.MathUtils.lerp(this.recoilOffsetZ, 0, 1 - Math.exp(-16 * dt));
     this.recoilRotX = THREE.MathUtils.lerp(this.recoilRotX, 0, 1 - Math.exp(-16 * dt));
 
-    const basePos = new THREE.Vector3().lerpVectors(w.cfg.hipPos, w.cfg.adsPos, this.adsFactor);
+    const basePos = new THREE.Vector3().lerpVectors(w.cfg.hipPos, this.getActiveAdsPos(), this.adsFactor);
     const bobScale = Math.min(1, playerSpeed / 7) * (1 - this.adsFactor * 0.88);
     const bobX = Math.cos(this.swayTime * 8) * 0.008 * bobScale;
     const bobY = Math.abs(Math.sin(this.swayTime * 8)) * 0.010 * bobScale;

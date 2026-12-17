@@ -876,9 +876,11 @@ function animate() {
         }
       }
 
-      const scoped = wCfg.isScoped && weapons.adsFactor > 0.72;
+      const selOptic = weapons.attachments[wCfg.id]?.optic;
+      const isMagnified = wCfg.isScoped || selOptic === 'acog' || selOptic === 'scope';
+      const scoped = isMagnified && weapons.adsFactor > 0.72;
       scopeOverlay.classList.toggle('hidden', !scoped);
-      const hideCrosshair = scoped || (!wCfg.isScoped && weapons.adsFactor > 0.45);
+      const hideCrosshair = scoped || (!isMagnified && weapons.adsFactor > 0.45 && selOptic !== 'clean');
       crosshair.style.opacity = hideCrosshair ? '0' : String(1 - weapons.adsFactor * 0.85);
       const spreadPx = 6 + player.speed * 1.4 + weapons.recoilOffsetZ * 120;
       crosshair.style.setProperty('--spread', `${spreadPx.toFixed(1)}px`);
