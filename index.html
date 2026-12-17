@@ -106,8 +106,9 @@
           <span id="hud-reload-badge" class="reload-badge hidden">RELOADING</span>
         </div>
         <div class="weapon-slots">
-          <span id="slot-1" class="slot active">[1] SCAR-H</span>
-          <span id="slot-2" class="slot">[2] AWP</span>
+          <span id="slot-1" class="slot active">[1] PRIMARY</span>
+          <span id="slot-2" class="slot">[2] SECONDARY</span>
+          <span class="slot">[G] FLASH (<span id="hud-flash-count">2</span>)</span>
           <span class="slot">[R] RELOAD</span>
           <span class="slot">[RMB] ADS</span>
         </div>
@@ -122,15 +123,34 @@
       <h1>BREACH PROTOCOL</h1>
       <p class="menu-sub">Clear rooms, lean corners (Q/E), aim through true 3D optics, and eliminate armored hostile operatives. Headshots are lethal.</p>
       <div class="menu-grid">
-        <div><strong>LMB</strong> Fire</div>
-        <div><strong>RMB</strong> Aim / Scope</div>
-        <div><strong>1 / 2</strong> SCAR-H / AWP</div>
-        <div><strong>R</strong> Reload</div>
-        <div><strong>WASD</strong> Move</div>
-        <div><strong>SHIFT</strong> Sprint</div>
-        <div><strong>C / SHIFT+C</strong> Crouch / Slide</div>
+        <div><strong>LMB / RMB</strong> Fire / ADS</div>
+        <div><strong>1 / 2</strong> Primary / Secondary</div>
+        <div><strong>R / G</strong> Reload / Flashbang</div>
         <div><strong>Q / E</strong> Toggle Lean</div>
+        <div><strong>WASD / SHIFT</strong> Move / Sprint</div>
+        <div><strong>C / SHIFT+C</strong> Crouch / Slide</div>
         <div><strong>[ / ]</strong> Live Sens - / +</div>
+        <div><strong>SPACE</strong> Jump</div>
+      </div>
+
+      <div class="loadout-box">
+        <div class="settings-title">LOADOUT SELECTION</div>
+        <div class="loadout-row">
+          <span class="loadout-label">PRIMARY [1]</span>
+          <div class="loadout-btns" id="primary-btns">
+            <button type="button" class="loadout-btn active" data-wep="scar">SCAR-H</button>
+            <button type="button" class="loadout-btn" data-wep="mp5sd">MP5SD</button>
+            <button type="button" class="loadout-btn" data-wep="m4">M4 SHOTGUN</button>
+            <button type="button" class="loadout-btn" data-wep="awp">AWP</button>
+          </div>
+        </div>
+        <div class="loadout-row">
+          <span class="loadout-label">SECONDARY [2]</span>
+          <div class="loadout-btns" id="secondary-btns">
+            <button type="button" class="loadout-btn active" data-wep="glock19">GLOCK 19</button>
+            <button type="button" class="loadout-btn" data-wep="deagle">DEAGLE .50</button>
+          </div>
+        </div>
       </div>
 
       <div class="settings-box">

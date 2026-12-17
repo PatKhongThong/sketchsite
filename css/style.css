@@ -535,3 +535,59 @@ html, body {
   padding: 2px 6px;
   text-align: right;
 }
+
+.loadout-box {
+  background: rgba(0, 0, 0, 0.34);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 8px;
+  padding: 12px 16px;
+  margin-bottom: 12px;
+  text-align: left;
+}
+
+.loadout-row {
+  margin-bottom: 8px;
+}
+
+.loadout-row:last-child {
+  margin-bottom: 0;
+}
+
+.loadout-label {
+  display: block;
+  font-size: 10px;
+  font-weight: 700;
+  color: #8b949e;
+  margin-bottom: 5px;
+  letter-spacing: 0.08em;
+}
+
+.loadout-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.loadout-btn {
+  flex: 1;
+  min-width: 82px;
+  padding: 6px 8px;
+  font-size: 11px;
+  font-weight: 800;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 5px;
+  color: #c9d1d9;
+  cursor: pointer;
+  transition: all 0.12s ease;
+}
+
+.loadout-btn:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.loadout-btn.active {
+  background: rgba(240, 136, 62, 0.22);
+  border-color: #f0883e;
+  color: #ffa657;
+}

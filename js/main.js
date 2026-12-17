@@ -38,6 +38,9 @@ const hudReserve = document.getElementById('hud-reserve');
 const hudReloadBadge = document.getElementById('hud-reload-badge');
 const slot1 = document.getElementById('slot-1');
 const slot2 = document.getElementById('slot-2');
+const hudFlashCount = document.getElementById('hud-flash-count');
+const primaryBtns = document.querySelectorAll('#primary-btns .loadout-btn');
+const secondaryBtns = document.querySelectorAll('#secondary-btns .loadout-btn');
 
 // Settings elements
 const setSens = document.getElementById('set-sens');
@@ -182,9 +185,38 @@ let kills = 0;
 let score = 0;
 let playerHp = 100;
 let playerArmor = 50;
+let flashbangs = 2;
+let flashTemplate = null;
+const activeFlashbangs = [];
 let damageFlash = 0;
 let hitmarkerTimer = 0;
 let ready = false;
+let selectedPrimary = 'scar';
+let selectedSecondary = 'glock19';
+
+primaryBtns.forEach((btn) => {
+  btn.addEventListener('click', () => {
+    primaryBtns.forEach((b) => b.classList.remove('active'));
+    btn.classList.add('active');
+    selectedPrimary = btn.dataset.wep;
+    if (ready) {
+      weapons.setLoadout(selectedPrimary, selectedSecondary);
+      refreshWeaponHud();
+    }
+  });
+});
+
+secondaryBtns.forEach((btn) => {
+  btn.addEventListener('click', () => {
+    secondaryBtns.forEach((b) => b.classList.remove('active'));
+    btn.classList.add('active');
+    selectedSecondary = btn.dataset.wep;
+    if (ready) {
+      weapons.setLoadout(selectedPrimary, selectedSecondary);
+      refreshWeaponHud();
+    }
+  });
+});
 
 function placeScultaProp(template, x, z, rotY = 0, scale = 1, addCollider = true) {
   const obj = template.clone();
@@ -201,12 +233,14 @@ function placeScultaProp(template, x, z, rotY = 0, scale = 1, addCollider = true
 
 async function buildArenaAndLoad() {
   const gltfLoader = new GLTFLoader();
-  const [barrierGltf, wallGltf, crateGltf, treeGltf] = await Promise.all([
+  const [barrierGltf, wallGltf, crateGltf, treeGltf, flashGltf] = await Promise.all([
     gltfLoader.loadAsync('assets/models/barrier.glb'),
     gltfLoader.loadAsync('assets/models/wall.glb'),
     gltfLoader.loadAsync('assets/models/crate.glb'),
-    gltfLoader.loadAsync('assets/models/tree.glb')
+    gltfLoader.loadAsync('assets/models/tree.glb'),
+    gltfLoader.loadAsync('assets/models/flashbang.glb')
   ]);
+  flashTemplate = flashGltf.scene;
 
   [barrierGltf, wallGltf, crateGltf, treeGltf].forEach((g) => {
     g.scene.traverse((o) => {
@@ -263,9 +297,11 @@ async function buildArenaAndLoad() {
   for (const t of treeSpots) placeScultaProp(treeGltf.scene, t.x, t.z, Math.random() * 6.28, t.s, false);
 
   await Promise.all([weapons.loadAll(), enemies.loadAssets()]);
+  weapons.setLoadout(selectedPrimary, selectedSecondary);
+  refreshWeaponHud();
   enemies.spawnWave(1);
   ready = true;
-  loadStatus.textContent = 'Ready — 100% Sculta CQB Killhouse, Props & Operatives loaded';
+  loadStatus.textContent = 'Ready — 6 Sculta Weapons, Killhouse & Operatives loaded';
 }
 
 buildArenaAndLoad().catch((err) => {
@@ -306,8 +342,9 @@ window.addEventListener('contextmenu', (e) => e.preventDefault());
 
 window.addEventListener('keydown', (e) => {
   if (document.pointerLockElement !== renderer.domElement) return;
-  if (e.code === 'Digit1') switchWeapon('scar');
-  if (e.code === 'Digit2') switchWeapon('awp');
+  if (e.code === 'Digit1') switchWeapon(weapons.primaryId);
+  if (e.code === 'Digit2') switchWeapon(weapons.secondaryId);
+  if (e.code === 'KeyG') throwFlashbang();
   if (e.code === 'KeyR') {
     if (weapons.startReload()) sound.playReload();
   }
@@ -319,14 +356,31 @@ window.addEventListener('keydown', (e) => {
   }
 });
 
-function switchWeapon(id) {
-  weapons.switchTo(id);
+function refreshWeaponHud() {
   const w = weapons.active;
+  if (!w) return;
   hudWeaponName.textContent = w.cfg.name;
   hudWeaponCal.textContent = w.cfg.caliber;
   hudReserve.textContent = w.cfg.magSize;
-  slot1.classList.toggle('active', id === 'scar');
-  slot2.classList.toggle('active', id === 'awp');
+  slot1.classList.toggle('active', weapons.activeId === weapons.primaryId);
+  slot2.classList.toggle('active', weapons.activeId === weapons.secondaryId);
+}
+
+function switchWeapon(id) {
+  weapons.switchTo(id);
+  refreshWeaponHud();
+}
+
+function throwFlashbang() {
+  if (flashbangs <= 0 || !flashTemplate) return;
+  flashbangs -= 1;
+  const mesh = flashTemplate.clone();
+  mesh.scale.setScalar(1.6);
+  const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+  mesh.position.copy(camera.position).addScaledVector(fwd, 0.6);
+  scene.add(mesh);
+  const vel = fwd.multiplyScalar(14).add(new THREE.Vector3(0, 3.5, 0));
+  activeFlashbangs.push({ mesh, vel, timer: 1.05 });
 }
 
 const raycaster = new THREE.Raycaster();
@@ -356,54 +410,68 @@ function tryFire() {
   const camUp = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion);
   const camFwd = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
 
-  vfx.spawnMuzzleFlash(muzzlePos, camFwd);
+  if (!w.cfg.suppressed) {
+    vfx.spawnMuzzleFlash(muzzlePos, camFwd);
+  }
   vfx.spawnShellCasing(ejectPos, camRight, camUp, camFwd);
   sound.playShellClink(0.34 + Math.random() * 0.08);
 
-  const spread = (1 - weapons.adsFactor) * (w.cfg.id === 'awp' ? 0.032 : 0.009);
-  const dir = camFwd.clone();
-  dir.x += (Math.random() - 0.5) * spread;
-  dir.y += (Math.random() - 0.5) * spread;
-  dir.z += (Math.random() - 0.5) * spread;
-  dir.normalize();
-
-  raycaster.set(camera.position, dir);
+  const pellets = w.cfg.pellets || 1;
+  const baseSpread = (1 - weapons.adsFactor) * (w.cfg.id === 'awp' ? 0.032 : 0.008) + (w.cfg.pelletSpread || 0);
   const allMeshes = [...enemies.hitMeshes, ...envHitMeshes];
-  const hits = raycaster.intersectObjects(allMeshes, false);
+  let anyHit = false;
+  let anyHead = false;
 
-  let endPoint = camera.position.clone().addScaledVector(dir, 120);
-  if (hits.length > 0) {
-    const hit = hits[0];
-    endPoint = hit.point;
-    const normal = hit.face ? hit.face.normal.clone().transformDirection(hit.object.matrixWorld) : new THREE.Vector3(0, 1, 0);
+  for (let p = 0; p < pellets; p++) {
+    const dir = camFwd.clone();
+    dir.x += (Math.random() - 0.5) * baseSpread;
+    dir.y += (Math.random() - 0.5) * baseSpread;
+    dir.z += (Math.random() - 0.5) * baseSpread;
+    dir.normalize();
 
-    if (hit.object.userData.targetRef) {
-      shotsHit += 1;
-      const isHead = hit.object.userData.isHead;
-      const res = enemies.damageEnemy(hit.object.userData.targetRef, w.cfg.damage, isHead);
-      vfx.spawnImpactSparks(hit.point, normal, true);
-      sound.playHit(isHead);
-      showHitmarker(isHead);
+    raycaster.set(camera.position, dir);
+    const hits = raycaster.intersectObjects(allMeshes, false);
 
-      score += isHead ? 150 : 50;
-      if (res.killed) {
-        kills += 1;
-        score += isHead ? 300 : 150;
-        addFeedItem(`${w.cfg.name} ${isHead ? 'HEADSHOT' : 'NEUTRALIZED'} (+${res.dmg})`, isHead);
-        if (enemies.enemies.length === 0) {
-          const nextWave = enemies.wave + 1;
-          playerArmor = Math.min(50, playerArmor + 25);
-          playerHp = Math.min(100, playerHp + 20);
-          enemies.spawnWave(nextWave);
-          addFeedItem(`SECTOR CLEARED — WAVE ${nextWave}`, false);
+    let endPoint = camera.position.clone().addScaledVector(dir, 120);
+    if (hits.length > 0) {
+      const hit = hits[0];
+      endPoint = hit.point;
+      const normal = hit.face ? hit.face.normal.clone().transformDirection(hit.object.matrixWorld) : new THREE.Vector3(0, 1, 0);
+
+      if (hit.object.userData.targetRef) {
+        anyHit = true;
+        const isHead = hit.object.userData.isHead;
+        if (isHead) anyHead = true;
+        const res = enemies.damageEnemy(hit.object.userData.targetRef, w.cfg.damage, isHead);
+        vfx.spawnImpactSparks(hit.point, normal, true);
+
+        score += isHead ? 150 : 50;
+        if (res.killed) {
+          kills += 1;
+          score += isHead ? 300 : 150;
+          addFeedItem(`${w.cfg.name} ${isHead ? 'HEADSHOT' : 'NEUTRALIZED'} (+${res.dmg})`, isHead);
+          if (enemies.enemies.length === 0) {
+            const nextWave = enemies.wave + 1;
+            playerArmor = Math.min(50, playerArmor + 25);
+            playerHp = Math.min(100, playerHp + 20);
+            flashbangs = Math.min(3, flashbangs + 1);
+            enemies.spawnWave(nextWave);
+            addFeedItem(`SECTOR CLEARED — WAVE ${nextWave}`, false);
+          }
         }
+      } else {
+        vfx.spawnImpactSparks(hit.point, normal, false);
       }
-    } else {
-      vfx.spawnImpactSparks(hit.point, normal, false);
     }
+
+    vfx.spawnTracer(muzzlePos, endPoint);
   }
 
-  vfx.spawnTracer(muzzlePos, endPoint);
+  if (anyHit) {
+    shotsHit += 1;
+    sound.playHit(anyHead);
+    showHitmarker(anyHead);
+  }
 }
 
 function handleEnemyFire(origin, targetPos, dist) {
@@ -468,9 +536,34 @@ function animate() {
     const targetFov = THREE.MathUtils.lerp(player.baseFov, wCfg.adsFov, weapons.adsFactor);
 
     player.update(dt, weapons.adsFactor, targetFov);
-    weapons.update(dt, rightMouseDown, player.speed, player.stance);
+    weapons.update(dt, rightMouseDown, player.speed, player.stance, player.leanAmount);
     enemies.update(dt, player.position, envHitMeshes, handleEnemyFire);
     vfx.update(dt);
+
+    // Update thrown M84 Flashbangs
+    for (let i = activeFlashbangs.length - 1; i >= 0; i--) {
+      const f = activeFlashbangs[i];
+      f.timer -= dt;
+      f.vel.y -= 18 * dt;
+      f.mesh.position.addScaledVector(f.vel, dt);
+      f.mesh.rotation.x += dt * 8;
+      f.mesh.rotation.z += dt * 6;
+      if (f.mesh.position.y <= 0.08) {
+        f.mesh.position.y = 0.08;
+        f.vel.y = Math.abs(f.vel.y) * 0.45;
+        f.vel.x *= 0.7;
+        f.vel.z *= 0.7;
+      }
+      if (f.timer <= 0) {
+        const stunned = enemies.stunNear(f.mesh.position, 12, 3.2);
+        vfx.spawnMuzzleFlash(f.mesh.position.clone().add(new THREE.Vector3(0, 0.2, 0)));
+        vfx.spawnImpactSparks(f.mesh.position, new THREE.Vector3(0, 1, 0), false);
+        sound.playFlashbang();
+        addFeedItem(`FLASHBANG DETONATED (${stunned} STUNNED)`, false);
+        scene.remove(f.mesh);
+        activeFlashbangs.splice(i, 1);
+      }
+    }
 
     // Scope overlay & 3D EOTech crosshair transition
     const scoped = wCfg.isScoped && weapons.adsFactor > 0.72;
@@ -501,6 +594,7 @@ function animate() {
     hudStance.textContent = player.stance + leanTag;
     hudSpeed.textContent = `${player.speed.toFixed(1)} m/s`;
     hudAmmo.textContent = weapons.active.ammo;
+    hudFlashCount.textContent = flashbangs;
     hudReloadBadge.classList.toggle('hidden', !weapons.isReloading);
   }
 

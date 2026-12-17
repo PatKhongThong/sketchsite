@@ -1,0 +1,79 @@
+units("mm")
+
+# HK MP5SD Tactical Submachine Gun (Smooth Machined + Integrated Suppressor)
+# +Y = muzzle, +Z = up, X = width
+
+# Upper receiver & cylindrical cocking tube (smooth revolved/cylindrical profile)
+upper_rec = cyl(17, 235, segs=24, axis="y", at=(0, 118, 28))
+  | add(box(32, 230, 32, at=(0, 116, 12)) | bevel("vertical", 4.0, segs=1))
+  | cut(box(12, 54, 14, at=(12, 130, 22)))
+  | mat("mp5_steel", color=(0.15, 0.16, 0.18), metallic=0.82, roughness=0.32)
+  | smooth(35)
+
+# Cocking tube & angled charging handle
+cocking_tube = cyl(10.5, 140, segs=20, axis="y", at=(0, 265, 36))
+  | mat("mp5_steel", color=(0.15, 0.16, 0.18), metallic=0.82, roughness=0.32)
+  | smooth(35)
+
+charging_handle = cyl(4.5, 22, segs=14, axis="x", at=(-14, 290, 36))
+  | add(cyl(6.5, 10, segs=14, axis="x", at=(-24, 290, 36)))
+  | mat("mp5_steel", color=(0.18, 0.19, 0.21), metallic=0.85, roughness=0.28)
+
+# Bolt carrier visible in ejection port
+bolt_carrier = cyl(11, 52, segs=20, axis="y", at=(4, 130, 22))
+  | mat("bolt_chrome", color=(0.55, 0.57, 0.60), metallic=0.90, roughness=0.20)
+
+# Polymer SEF Lower & Pistol Grip
+lower_rec = box(30, 128, 34, at=(0, 72, -14))
+  | bevel("vertical", 3.5, segs=1)
+  | mat("polymer_black", color=(0.12, 0.12, 0.13), roughness=0.65)
+
+pistol_grip = box(26, 34, 92, at=(0, 0, -44))
+  | bevel("vertical", 6.0, segs=2)
+  | rot(-22, 0, 0)
+  | move(0, 34, -22)
+  | mat("polymer_black", color=(0.12, 0.12, 0.13), roughness=0.68)
+
+trigger = box(4, 5, 20, at=(0, 0, 0))
+  | rot(20, 0, 0)
+  | move(0, 78, -36)
+  | mat("mp5_steel", color=(0.20, 0.21, 0.23), metallic=0.85, roughness=0.28)
+
+# Curved 30-round 9mm Magazine
+magazine = loft([
+    (-40, [(0, 15), (11, 10), (11, -10), (0, -15), (-11, -10), (-11, 10)]),
+    (-95, [(0, 22), (11, 17), (11, -3), (0, -8), (-11, -3), (-11, 17)]),
+    (-165, [(0, 38), (11, 33), (11, 13), (0, 8), (-11, 13), (-11, 33)])
+  ])
+  | move(0, 138, 0)
+  | mat("mp5_steel", color=(0.14, 0.15, 0.17), metallic=0.75, roughness=0.35)
+  | smooth(30)
+
+# Integrated SD Ribbed Suppressor & Shroud
+suppressor = revolve([
+    (18, 0), (22, 12), (22, 115), (20, 120), (20, 285), (18, 290), (0, 290), (0, 0)
+  ], segs=28)
+  | rot(-90, 0, 0)
+  | move(0, 232, 16)
+  | add([cyl(23, 5, segs=24, axis="y", at=(0, 252 + i*12, 16)) for i in range(8)])
+  | mat("sd_rubber", color=(0.11, 0.11, 0.12), roughness=0.78)
+  | smooth(35)
+
+# Collapsible A3 Wire Stock
+stock = box(34, 24, 42, at=(0, -10, 14))
+  | add(cyl(5, 165, segs=12, axis="y", at=(-15, -92, 16)))
+  | add(cyl(5, 165, segs=12, axis="y", at=(15, -92, 16)))
+  | add(box(32, 16, 84, at=(0, -182, -10)) | bevel("all", 3.0, segs=1))
+  | mat("polymer_black", color=(0.13, 0.13, 0.14), roughness=0.68)
+
+# Low-Profile Micro Red-Dot Optic (centered at Z=66)
+optic_mount = box(24, 42, 12, at=(0, 115, 50))
+  | mat("mp5_steel", color=(0.14, 0.15, 0.17), metallic=0.80, roughness=0.32)
+
+optic_hood = cyl(15, 48, segs=24, axis="y", at=(0, 115, 66))
+  | cut(cyl(12, 54, segs=24, axis="y", at=(0, 115, 66)))
+  | mat("mp5_steel", color=(0.14, 0.15, 0.17), metallic=0.80, roughness=0.32)
+  | smooth(35)
+
+optic_glass = cyl(11.5, 2, segs=24, axis="y", at=(0, 115, 66))
+  | mat("optic_lens", color=(0.10, 0.42, 0.48), metallic=0.20, roughness=0.05, alpha=0.18)

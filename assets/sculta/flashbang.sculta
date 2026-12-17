@@ -1,0 +1,12 @@
+units("m")
+
+# M84 Tactical Stun / Flashbang Grenade
+body = revolve([
+    (0, 0), (0.022, 0.005), (0.024, 0.02), (0.024, 0.095), (0.020, 0.108), (0, 0.112), (0, 0)
+  ], segs=20)
+  | mat("flash_olive", color=(0.24, 0.28, 0.22), metallic=0.70, roughness=0.35)
+  | smooth(35)
+
+spoon = box(0.014, 0.022, 0.075, at=(0, 0.025, 0.08))
+  | add(torus(0.012, 0.002, segs=16, rings=8) | move(0.015, 0, 0.115))
+  | mat("flash_steel", color=(0.55, 0.58, 0.60), metallic=0.88, roughness=0.22)

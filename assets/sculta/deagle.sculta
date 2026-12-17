@@ -1,0 +1,49 @@
+units("mm")
+
+# Desert Eagle .50 AE (Heavy Hand Cannon Secondary) — Brushed Chrome + Triangular Barrel
+# +Y = muzzle, +Z = up, X = width
+
+# Heavy Frame & Ergonomic Rubber Grip
+frame = box(30, 205, 26, at=(0, 102, 6))
+  | bevel("vertical", 2.5, segs=1)
+  | add(box(28, 44, 96, at=(0, 0, -44)) | bevel("vertical", 6.0, segs=2) | rot(-20, 0, 0) | move(0, 24, -4))
+  | mat("deagle_chrome", color=(0.74, 0.76, 0.79), metallic=0.92, roughness=0.18)
+  | smooth(35)
+
+grip_panels = box(31, 42, 82, at=(0, 0, -44))
+  | bevel("vertical", 4.0, segs=1)
+  | rot(-20, 0, 0)
+  | move(0, 24, -4)
+  | mat("rubber_black", color=(0.11, 0.11, 0.12), roughness=0.78)
+
+trigger_guard = box(13, 52, 6, at=(0, 82, -26))
+  | add(box(13, 7, 24, at=(0, 106, -15)))
+  | mat("deagle_chrome", color=(0.74, 0.76, 0.79), metallic=0.92, roughness=0.18)
+
+trigger = box(4, 5, 20, at=(0, 0, 0))
+  | rot(20, 0, 0)
+  | move(0, 76, -14)
+  | mat("gunmetal", color=(0.18, 0.19, 0.21), metallic=0.85, roughness=0.28)
+
+# Iconic Triangular-Chamfered Fixed Barrel Shroud
+barrel = box(29, 150, 28, at=(0, 152, 31))
+  | bevel("top_rim", 6.0, segs=1)
+  | add([box(18, 4, 3, at=(0, 96 + i*10, 45.5)) for i in range(6)])
+  | mat("deagle_chrome", color=(0.76, 0.78, 0.81), metallic=0.94, roughness=0.16)
+
+# Reciprocating Rear Slide
+slide = box(29, 105, 26, at=(0, 48, 30))
+  | bevel("top_rim", 4.0, segs=1)
+  | cut([box(31, 2.5, 16, at=(0, 8 + i*6, 30)) for i in range(6)])
+  | mat("deagle_chrome", color=(0.74, 0.76, 0.79), metallic=0.92, roughness=0.18)
+
+magazine = box(22, 36, 88, at=(0, 12, -50))
+  | rot(-20, 0, 0)
+  | move(0, 24, -4)
+  | mat("gunmetal", color=(0.16, 0.17, 0.19), metallic=0.85, roughness=0.28)
+
+# Iron Sights (Front blade + Rear notch at Z=48)
+sights = box(16, 12, 8, at=(0, 8, 47))
+  | cut(box(4, 16, 6, at=(0, 8, 49)))
+  | add(box(3.5, 14, 7, at=(0, 218, 47)))
+  | mat("gunmetal", color=(0.12, 0.13, 0.14), metallic=0.80, roughness=0.30)

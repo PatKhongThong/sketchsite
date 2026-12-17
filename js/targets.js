@@ -64,6 +64,7 @@ export class EnemyManager {
       strafeSpeed: 1.1 + Math.random() * 0.6,
       fireCooldown: 1.0 + Math.random() * 1.5,
       flashTimer: 0,
+      stunTimer: 0,
       meshes: []
     };
 
@@ -101,8 +102,24 @@ export class EnemyManager {
     if (eIdx !== -1) this.enemies.splice(eIdx, 1);
   }
 
+  stunNear(origin, radius = 12, duration = 3.0) {
+    let count = 0;
+    for (const e of this.enemies) {
+      if (e.root.position.distanceTo(origin) <= radius) {
+        e.stunTimer = duration;
+        count += 1;
+      }
+    }
+    return count;
+  }
+
   update(dt, playerPos, envMeshes, onEnemyFire) {
     for (const e of this.enemies) {
+      if (e.stunTimer > 0) {
+        e.stunTimer -= dt;
+        e.root.rotation.y += dt * 4.5;
+        continue;
+      }
       e.strafePhase += dt * e.strafeSpeed;
       e.root.position.x = e.anchor.x + Math.sin(e.strafePhase) * e.strafeAmp;
 

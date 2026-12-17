@@ -1,0 +1,50 @@
+units("mm")
+
+# Glock 19 Tactical Pistol (Secondary) with RMR Micro Red-Dot & Threaded Barrel
+# +Y = muzzle, +Z = up, X = width
+
+# Contoured Polymer Frame & Grip
+frame = box(26, 165, 22, at=(0, 82, 4))
+  | bevel("vertical", 2.5, segs=1)
+  | add(box(24, 40, 88, at=(0, 0, -40)) | bevel("vertical", 5.0, segs=2) | rot(-20, 0, 0) | move(0, 24, -4))
+  | mat("glock_polymer", color=(0.13, 0.14, 0.15), roughness=0.68)
+  | smooth(35)
+
+# Trigger Guard & Safety Blade Trigger
+trigger_guard = box(12, 46, 5, at=(0, 74, -26))
+  | add(box(12, 6, 22, at=(0, 95, -15)))
+  | mat("glock_polymer", color=(0.13, 0.14, 0.15), roughness=0.68)
+
+trigger = box(4, 5, 18, at=(0, 0, 0))
+  | rot(20, 0, 0)
+  | move(0, 68, -14)
+  | mat("glock_polymer", color=(0.16, 0.17, 0.18), roughness=0.55)
+
+# Beveled Steel Slide with Front/Rear Serrations (animated blowback!)
+slide = box(25.5, 174, 24, at=(0, 87, 25))
+  | bevel("top_rim", 3.5, segs=1)
+  | cut(box(12, 38, 12, at=(10, 96, 30)))
+  | cut([box(28, 2.2, 16, at=(0, 14 + i*6, 25)) for i in range(6)])
+  | cut([box(28, 2.2, 16, at=(0, 142 + i*6, 25)) for i in range(5)])
+  | mat("glock_slide", color=(0.18, 0.19, 0.21), metallic=0.84, roughness=0.30)
+
+# Threaded Match Barrel
+barrel = cyl(6.5, 112, segs=20, axis="y", at=(0, 128, 24))
+  | add(cyl(7.5, 10, segs=20, axis="y", at=(0, 180, 24)))
+  | mat("bronze_barrel", color=(0.64, 0.50, 0.28), metallic=0.90, roughness=0.22)
+  | smooth(35)
+
+# Magazine + Baseplate
+magazine = box(20, 32, 84, at=(0, 10, -48))
+  | rot(-20, 0, 0)
+  | move(0, 22, -4)
+  | mat("glock_polymer", color=(0.11, 0.11, 0.12), roughness=0.70)
+
+# Trijicon RMR Micro Red-Dot on Slide (center Z=46)
+rmr_hood = box(24, 34, 18, at=(0, 36, 46))
+  | bevel("top_rim", 2.0, segs=1)
+  | cut(box(18, 40, 13, at=(0, 36, 47)))
+  | mat("glock_slide", color=(0.15, 0.16, 0.18), metallic=0.82, roughness=0.32)
+
+rmr_glass = box(17, 2, 12, at=(0, 36, 47))
+  | mat("optic_lens", color=(0.12, 0.42, 0.48), metallic=0.20, roughness=0.05, alpha=0.18)

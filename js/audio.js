@@ -40,46 +40,50 @@ export class SoundEngine {
     this._ensure();
     const now = this.ctx.currentTime;
     const isAwp = type === 'awp';
+    const isSuppressed = type === 'mp5sd';
+    const isShotgun = type === 'm4';
+    const isDeagle = type === 'deagle';
 
     // 1. Sub-bass chest punch
     const sub = this.ctx.createOscillator();
     const subGain = this.ctx.createGain();
     sub.type = 'sine';
-    sub.frequency.setValueAtTime(isAwp ? 120 : 165, now);
-    sub.frequency.exponentialRampToValueAtTime(28, now + (isAwp ? 0.34 : 0.14));
-    subGain.gain.setValueAtTime(isAwp ? 1.0 : 0.72, now);
-    subGain.gain.exponentialRampToValueAtTime(0.001, now + (isAwp ? 0.38 : 0.16));
+    const startF = isAwp ? 120 : isShotgun ? 135 : isDeagle ? 150 : isSuppressed ? 190 : 165;
+    sub.frequency.setValueAtTime(startF, now);
+    sub.frequency.exponentialRampToValueAtTime(28, now + (isAwp ? 0.34 : isShotgun ? 0.24 : 0.14));
+    subGain.gain.setValueAtTime(isSuppressed ? 0.28 : isAwp ? 1.0 : isShotgun ? 0.92 : 0.72, now);
+    subGain.gain.exponentialRampToValueAtTime(0.001, now + (isAwp ? 0.38 : 0.18));
     sub.connect(subGain).connect(this.master);
     sub.start(now);
     sub.stop(now + 0.4);
 
-    // 2. Sharp supersonic transient crack
+    // 2. Sharp supersonic transient crack (muted for MP5SD)
     const crack = this.ctx.createBufferSource();
     crack.buffer = this._noiseBuffer(0.06);
     const hp = this.ctx.createBiquadFilter();
-    hp.type = 'highpass';
-    hp.frequency.value = 1400;
+    hp.type = isSuppressed ? 'bandpass' : 'highpass';
+    hp.frequency.value = isSuppressed ? 950 : 1400;
     const crackGain = this.ctx.createGain();
-    crackGain.gain.setValueAtTime(isAwp ? 0.95 : 0.75, now);
+    crackGain.gain.setValueAtTime(isSuppressed ? 0.24 : isAwp ? 0.95 : 0.75, now);
     crackGain.gain.exponentialRampToValueAtTime(0.001, now + 0.055);
     crack.connect(hp).connect(crackGain).connect(this.master);
     crack.start(now);
 
     // 3. CQB indoor room echo / tail
-    const tailDur = isAwp ? 0.85 : 0.42;
+    const tailDur = isAwp ? 0.85 : isSuppressed ? 0.18 : 0.42;
     const tail = this.ctx.createBufferSource();
     tail.buffer = this._noiseBuffer(tailDur);
     const lp = this.ctx.createBiquadFilter();
     lp.type = 'lowpass';
-    lp.frequency.setValueAtTime(isAwp ? 1800 : 2400, now);
-    lp.frequency.exponentialRampToValueAtTime(280, now + tailDur);
+    lp.frequency.setValueAtTime(isSuppressed ? 1100 : isAwp ? 1800 : 2400, now);
+    lp.frequency.exponentialRampToValueAtTime(260, now + tailDur);
     const tailGain = this.ctx.createGain();
-    tailGain.gain.setValueAtTime(isAwp ? 0.55 : 0.36, now + 0.02);
+    tailGain.gain.setValueAtTime(isSuppressed ? 0.12 : isAwp ? 0.55 : 0.36, now + 0.02);
     tailGain.gain.exponentialRampToValueAtTime(0.001, now + tailDur);
     tail.connect(lp).connect(tailGain).connect(this.master);
     tail.start(now);
 
-    // 4. Mechanical bolt clack (SCAR-H)
+    // 4. Mechanical bolt clack
     if (!isAwp) {
       const mech = this.ctx.createOscillator();
       const mechG = this.ctx.createGain();
@@ -92,6 +96,31 @@ export class SoundEngine {
       mech.start(now + 0.03);
       mech.stop(now + 0.07);
     }
+  }
+
+  playFlashbang() {
+    this._ensure();
+    const now = this.ctx.currentTime;
+    const boom = this.ctx.createOscillator();
+    const bG = this.ctx.createGain();
+    boom.type = 'sine';
+    boom.frequency.setValueAtTime(160, now);
+    boom.frequency.exponentialRampToValueAtTime(24, now + 0.45);
+    bG.gain.setValueAtTime(0.95, now);
+    bG.gain.exponentialRampToValueAtTime(0.001, now + 0.5);
+    boom.connect(bG).connect(this.master);
+    boom.start(now);
+    boom.stop(now + 0.52);
+
+    const ring = this.ctx.createOscillator();
+    const rG = this.ctx.createGain();
+    ring.type = 'sine';
+    ring.frequency.setValueAtTime(3800, now);
+    rG.gain.setValueAtTime(0.06, now);
+    rG.gain.exponentialRampToValueAtTime(0.001, now + 0.9);
+    ring.connect(rG).connect(this.master);
+    ring.start(now);
+    ring.stop(now + 0.92);
   }
 
   playShellClink(delay = 0.36) {

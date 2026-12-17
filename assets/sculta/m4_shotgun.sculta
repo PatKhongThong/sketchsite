@@ -1,0 +1,76 @@
+units("mm")
+
+# Benelli M4 Tactical 12-Gauge Shotgun (Smooth Contoured Receiver + Mag Tube)
+# +Y = muzzle, +Z = up, X = width
+
+# Contoured Receiver
+receiver = box(36, 210, 48, at=(0, 105, 16))
+  | bevel("top_rim", 6.0, segs=2)
+  | cut(box(14, 68, 18, at=(14, 122, 22)))
+  | mat("m4_steel", color=(0.18, 0.19, 0.21), metallic=0.82, roughness=0.34)
+  | smooth(35)
+
+bolt_carrier = cyl(10, 66, segs=20, axis="y", at=(4, 122, 22))
+  | mat("bolt_chrome", color=(0.68, 0.70, 0.72), metallic=0.92, roughness=0.18)
+
+charging_handle = cyl(4, 18, segs=12, axis="x", at=(22, 136, 22))
+  | add(cyl(6, 8, segs=12, axis="x", at=(30, 136, 22)))
+  | mat("m4_steel", color=(0.20, 0.21, 0.23), metallic=0.85, roughness=0.28)
+
+# Heavy 18.5" Barrel & Full-Length 7-Round Tube Magazine
+barrel = revolve([(11, 0), (11, 470), (0, 470), (0, 0)], segs=24)
+  | rot(-90, 0, 0)
+  | move(0, 210, 26)
+  | mat("m4_steel", color=(0.16, 0.17, 0.19), metallic=0.86, roughness=0.28)
+  | smooth(35)
+
+mag_tube = revolve([(11.5, 0), (11.5, 445), (0, 445), (0, 0)], segs=24)
+  | rot(-90, 0, 0)
+  | move(0, 210, 2)
+  | mat("m4_steel", color=(0.17, 0.18, 0.20), metallic=0.84, roughness=0.30)
+  | smooth(35)
+
+# Ribbed Polymer Forend Handguard
+handguard = loft([
+    (212, [(0, 16), (20, 10), (22, -16), (0, -24), (-22, -16), (-20, 10)]),
+    (385, [(0, 16), (20, 10), (22, -16), (0, -24), (-22, -16), (-20, 10)])
+  ])
+  | rot(-90, 0, 0)
+  | move(0, 0, 0)
+  | mat("polymer_black", color=(0.12, 0.12, 0.13), roughness=0.72)
+  | smooth(35)
+
+# Wait: handguard loft(z=212..385) with rot(-90,0,0) maps +Z -> +Y, +Y -> -Z!
+# Let's keep handguard simple & accurate using revolved/beveled box at Y=298
+handguard = box(40, 175, 36, at=(0, 298, 4))
+  | bevel("vertical", 6.0, segs=2)
+  | cut([box(44, 6, 3, at=(0, 235 + i*14, -14)) for i in range(9)])
+  | mat("polymer_black", color=(0.12, 0.12, 0.13), roughness=0.72)
+  | smooth(35)
+
+# Pistol Grip & Collapsible Tactical Stock
+pistol_grip = box(28, 34, 92, at=(0, 0, -44))
+  | bevel("vertical", 6.0, segs=2)
+  | rot(-24, 0, 0)
+  | move(0, 14, -12)
+  | mat("polymer_black", color=(0.12, 0.12, 0.13), roughness=0.68)
+
+stock = box(34, 220, 40, at=(0, -110, 6))
+  | bevel("vertical", 5.0, segs=2)
+  | add(box(36, 18, 108, at=(0, -225, -24)) | bevel("all", 4.0, segs=2))
+  | mat("polymer_black", color=(0.13, 0.13, 0.14), roughness=0.70)
+  | smooth(35)
+
+trigger = box(4, 5, 20, at=(0, 0, 0))
+  | rot(20, 0, 0)
+  | move(0, 56, -22)
+  | mat("m4_steel", color=(0.20, 0.21, 0.23), metallic=0.85, roughness=0.28)
+
+# Ghost-Ring Rear Sight + Winged Front Sight (for clean ADS)
+rear_sight = box(24, 24, 10, at=(0, 26, 44))
+  | add(cyl(9, 10, segs=20, axis="y", at=(0, 26, 56)) | cut(cyl(5.5, 14, segs=20, axis="y", at=(0, 26, 56))))
+  | mat("m4_steel", color=(0.15, 0.16, 0.18), metallic=0.85, roughness=0.30)
+
+front_sight = box(14, 16, 20, at=(0, 650, 42))
+  | add(cyl(1.5, 12, segs=10, at=(0, 650, 54)))
+  | mat("m4_steel", color=(0.15, 0.16, 0.18), metallic=0.85, roughness=0.30)
