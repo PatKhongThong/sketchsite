@@ -497,7 +497,8 @@ function animate() {
     hudHp.textContent = playerHp;
     hudArmor.textContent = playerArmor;
     hudAcc.textContent = shotsFired > 0 ? `${Math.round((shotsHit / shotsFired) * 100)}%` : '100%';
-    hudStance.textContent = player.stance;
+    const leanTag = player.leanDir === -1 ? ' • LEAN L' : (player.leanDir === 1 ? ' • LEAN R' : '');
+    hudStance.textContent = player.stance + leanTag;
     hudSpeed.textContent = `${player.speed.toFixed(1)} m/s`;
     hudAmmo.textContent = weapons.active.ammo;
     hudReloadBadge.classList.toggle('hidden', !weapons.isReloading);
