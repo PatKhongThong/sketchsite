@@ -7,7 +7,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
 import { PlayerController } from './player.js';
-import { WeaponManager } from './weapons.js';
+import { WeaponManager, ATTACHMENT_OPTIONS, WEAPON_CONFIGS } from './weapons.js';
 import { VFXManager } from './vfx.js';
 import { EnemyManager } from './targets.js';
 import { SoundEngine } from './audio.js';
@@ -23,6 +23,12 @@ const hitmarker = document.getElementById('hitmarker');
 
 const primaryBtns = document.querySelectorAll('#primary-btns .loadout-btn');
 const secondaryBtns = document.querySelectorAll('#secondary-btns .loadout-btn');
+const gunsmithWepName = document.getElementById('gunsmith-wep-name');
+const tabPrimary = document.getElementById('tab-primary');
+const tabSecondary = document.getElementById('tab-secondary');
+const attOpticBtns = document.getElementById('att-optic-btns');
+const attUnderBtns = document.getElementById('att-under-btns');
+const attRailBtns = document.getElementById('att-rail-btns');
 
 const setSens = document.getElementById('set-sens');
 const numSens = document.getElementById('num-sens');
@@ -211,13 +217,47 @@ let wallTuckSmooth = 0;
 let ready = false;
 let selectedPrimary = 'scar';
 let selectedSecondary = 'glock19';
+let editingSlot = 'primary';
+
+function renderAttachmentRow(container, wepId, slotName, options) {
+  container.innerHTML = '';
+  const currentId = weapons.attachments[wepId]?.[slotName];
+  for (const opt of options) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'loadout-btn' + (opt.id === currentId ? ' active' : '');
+    btn.textContent = opt.label;
+    btn.addEventListener('click', () => {
+      weapons.setAttachment(wepId, slotName, opt.id);
+      renderGunsmith();
+    });
+    container.appendChild(btn);
+  }
+}
+
+function renderGunsmith() {
+  const wepId = editingSlot === 'primary' ? selectedPrimary : selectedSecondary;
+  const cfg = WEAPON_CONFIGS[wepId];
+  const opts = ATTACHMENT_OPTIONS[wepId];
+  gunsmithWepName.textContent = cfg.name;
+  tabPrimary.classList.toggle('active', editingSlot === 'primary');
+  tabSecondary.classList.toggle('active', editingSlot === 'secondary');
+  renderAttachmentRow(attOpticBtns, wepId, 'optic', opts.optic);
+  renderAttachmentRow(attUnderBtns, wepId, 'underbarrel', opts.underbarrel);
+  renderAttachmentRow(attRailBtns, wepId, 'rail', opts.rail);
+}
+
+tabPrimary.addEventListener('click', () => { editingSlot = 'primary'; renderGunsmith(); });
+tabSecondary.addEventListener('click', () => { editingSlot = 'secondary'; renderGunsmith(); });
 
 primaryBtns.forEach((btn) => {
   btn.addEventListener('click', () => {
     primaryBtns.forEach((b) => b.classList.remove('active'));
     btn.classList.add('active');
     selectedPrimary = btn.dataset.wep;
+    editingSlot = 'primary';
     if (ready) weapons.setLoadout(selectedPrimary, selectedSecondary);
+    renderGunsmith();
   });
 });
 
@@ -226,9 +266,13 @@ secondaryBtns.forEach((btn) => {
     secondaryBtns.forEach((b) => b.classList.remove('active'));
     btn.classList.add('active');
     selectedSecondary = btn.dataset.wep;
+    editingSlot = 'secondary';
     if (ready) weapons.setLoadout(selectedPrimary, selectedSecondary);
+    renderGunsmith();
   });
 });
+
+renderGunsmith();
 
 function placeScultaProp(template, x, z, rotY = 0, scale = 1, addCollider = true) {
   const obj = template.clone();
@@ -386,13 +430,14 @@ function tryFire() {
   }
 
   const w = weapons.active;
+  const stats = weapons.getActiveStats();
   weapons.triggerFire();
 
   sound.playGunshot(w.cfg.id);
   if (w.cfg.boltCycleTime > 0) sound.playBoltCycle();
 
-  const yawKick = (Math.random() - 0.5) * w.cfg.recoilYaw;
-  player.addRecoil(w.cfg.recoilPitch, yawKick);
+  const yawKick = (Math.random() - 0.5) * w.cfg.recoilYaw * stats.recoilMult;
+  player.addRecoil(w.cfg.recoilPitch * stats.recoilMult, yawKick);
 
   camera.updateMatrixWorld(true);
   const muzzlePos = weapons.getWorldMuzzlePosition();
@@ -408,7 +453,7 @@ function tryFire() {
   sound.playShellClink(0.34 + Math.random() * 0.08);
 
   const pellets = w.cfg.pellets || 1;
-  const baseSpread = (1 - weapons.adsFactor) * (w.cfg.id === 'awp' ? 0.032 : 0.008) + (w.cfg.pelletSpread || 0);
+  const baseSpread = (1 - weapons.adsFactor) * (w.cfg.id === 'awp' ? 0.032 : 0.008) * stats.hipMult + (w.cfg.pelletSpread || 0);
   const allMeshes = [...enemies.hitMeshes, ...envHitMeshes];
   let anyHit = false;
   let anyHead = false;
@@ -508,7 +553,8 @@ function animate() {
     }
 
     const wCfg = weapons.active.cfg;
-    const targetFov = THREE.MathUtils.lerp(player.baseFov, wCfg.adsFov, weapons.adsFactor);
+    const stats = weapons.getActiveStats();
+    const targetFov = THREE.MathUtils.lerp(player.baseFov, stats.adsFov, weapons.adsFactor);
 
     player.update(dt, weapons.adsFactor, targetFov);
 
@@ -524,8 +570,8 @@ function animate() {
     enemies.update(dt, player.position, envHitMeshes, handleEnemyFire);
     vfx.update(dt);
 
-    // Update 3D Tactical Laser Sight
-    const showLaser = !wCfg.isScoped && !weapons.isReloading && player.stance !== 'SPRINT' && wallTuckSmooth < 0.4;
+    // Update 3D Tactical Laser Sight (only if attached!)
+    const showLaser = stats.laser && !wCfg.isScoped && !weapons.isReloading && player.stance !== 'SPRINT' && wallTuckSmooth < 0.4;
     laserLine.visible = showLaser;
     if (showLaser) {
       camera.updateMatrixWorld(true);

@@ -9,7 +9,6 @@ export class VFXManager {
     this.casings = [];
     this.sparks = [];
     this.flashes = [];
-    this.rings = [];
     this.smokes = [];
     this.decals = [];
 
@@ -35,9 +34,6 @@ export class VFXManager {
     this.flashSpikeGeo.rotateX(Math.PI / 2);
     this.flashCoreMat = new THREE.MeshBasicMaterial({ color: 0xfff8dc, transparent: true, opacity: 0.98 });
     this.flashSpikeMat = new THREE.MeshBasicMaterial({ color: 0xff9f2e, transparent: true, opacity: 0.90 });
-
-    this.ringGeo = new THREE.RingGeometry(0.05, 0.09, 16);
-    this.ringMat = new THREE.MeshBasicMaterial({ color: 0xffcc66, side: THREE.DoubleSide, transparent: true, opacity: 0.75 });
 
     this.smokeGeo = new THREE.DodecahedronGeometry(0.11, 0);
     this.smokeMat = new THREE.MeshBasicMaterial({ color: 0xaab4c2, transparent: true, opacity: 0.28 });
@@ -88,16 +84,6 @@ export class VFXManager {
 
     this.scene.add(group);
     this.flashes.push({ group, life: 0.052, maxLife: 0.052 });
-
-    // Shockwave ring
-    const ring = new THREE.Mesh(this.ringGeo, this.ringMat);
-    ring.position.copy(worldPos);
-    if (forwardVec) {
-      this._tmpVec.copy(worldPos).add(forwardVec);
-      ring.lookAt(this._tmpVec);
-    }
-    this.scene.add(ring);
-    this.rings.push({ mesh: ring, life: 0.08, maxLife: 0.08 });
 
     // Smoke puff
     const smoke = new THREE.Mesh(this.smokeGeo, this.smokeMat);
@@ -195,18 +181,6 @@ export class VFXManager {
         this.flashes.splice(i, 1);
       } else {
         f.group.scale.setScalar(0.8 + 0.6 * (f.life / f.maxLife));
-      }
-    }
-
-    for (let i = this.rings.length - 1; i >= 0; i--) {
-      const r = this.rings[i];
-      r.life -= dt;
-      if (r.life <= 0) {
-        this.scene.remove(r.mesh);
-        this.rings.splice(i, 1);
-      } else {
-        const p = 1 - r.life / r.maxLife;
-        r.mesh.scale.setScalar(1 + p * 5.5);
       }
     }
 

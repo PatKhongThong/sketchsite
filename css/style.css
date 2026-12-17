@@ -403,3 +403,61 @@ html, body {
   letter-spacing: 0.14em;
   color: var(--val-muted);
 }
+
+.menu-card.wide-card {
+  max-width: 860px;
+  width: 94%;
+  text-align: left;
+}
+
+.menu-header {
+  text-align: center;
+  margin-bottom: 14px;
+}
+
+.menu-columns {
+  display: grid;
+  grid-template-columns: 1.25fr 1fr;
+  gap: 16px;
+  align-items: start;
+}
+
+@media (max-width: 760px) {
+  .menu-columns {
+    grid-template-columns: 1fr;
+  }
+}
+
+.gunsmith-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.gunsmith-header .settings-title {
+  margin-bottom: 0;
+}
+
+.gunsmith-tabs {
+  display: flex;
+  gap: 4px;
+}
+
+.tab-btn {
+  padding: 3px 8px;
+  font-family: var(--font-ui);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: var(--val-muted);
+  cursor: pointer;
+}
+
+.tab-btn.active {
+  background: var(--val-red);
+  border-color: var(--val-red);
+  color: #ffffff;
+}
