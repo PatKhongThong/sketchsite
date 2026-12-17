@@ -20,29 +20,10 @@ const scopeOverlay = document.getElementById('scope-overlay');
 const damageVignette = document.getElementById('damage-vignette');
 const crosshair = document.getElementById('crosshair');
 const hitmarker = document.getElementById('hitmarker');
-const killFeed = document.getElementById('kill-feed');
 
-const hudWave = document.getElementById('hud-wave');
-const hudScore = document.getElementById('hud-score');
-const hudAcc = document.getElementById('hud-acc');
-const hudHostiles = document.getElementById('hud-hostiles');
-const hudKills = document.getElementById('hud-kills');
-const hudHp = document.getElementById('hud-hp');
-const hudArmor = document.getElementById('hud-armor');
-const hudStance = document.getElementById('hud-stance');
-const hudSpeed = document.getElementById('hud-speed');
-const hudWeaponName = document.getElementById('hud-weapon-name');
-const hudWeaponCal = document.getElementById('hud-weapon-cal');
-const hudAmmo = document.getElementById('hud-ammo');
-const hudReserve = document.getElementById('hud-reserve');
-const hudReloadBadge = document.getElementById('hud-reload-badge');
-const slot1 = document.getElementById('slot-1');
-const slot2 = document.getElementById('slot-2');
-const hudFlashCount = document.getElementById('hud-flash-count');
 const primaryBtns = document.querySelectorAll('#primary-btns .loadout-btn');
 const secondaryBtns = document.querySelectorAll('#secondary-btns .loadout-btn');
 
-// Settings elements
 const setSens = document.getElementById('set-sens');
 const numSens = document.getElementById('num-sens');
 const setAdsSens = document.getElementById('set-ads-sens');
@@ -68,14 +49,12 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x0b1017);
 scene.fog = new THREE.FogExp2(0x0b1017, 0.015);
 
-const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.04, 200);
+const camera = new THREE.PerspectiveCamera(80, window.innerWidth / window.innerHeight, 0.04, 200);
 scene.add(camera);
 
-// PBR Environment Reflections
 const pmrem = new THREE.PMREMGenerator(renderer);
 scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
 
-// Post-processing (Bloom for tracers, muzzle flash, optics, visors)
 const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
 const bloomPass = new UnrealBloomPass(
@@ -88,8 +67,7 @@ composer.addPass(bloomPass);
 composer.addPass(new OutputPass());
 
 // Tactical Killhouse Lighting
-const hemiLight = new THREE.HemisphereLight(0xb8cde8, 0x222730, 0.65);
-scene.add(hemiLight);
+scene.add(new THREE.HemisphereLight(0xb8cde8, 0x222730, 0.65));
 
 const sunLight = new THREE.DirectionalLight(0xfff0d6, 2.2);
 sunLight.position.set(18, 28, 16);
@@ -104,14 +82,12 @@ sunLight.shadow.camera.bottom = -45;
 sunLight.shadow.bias = -0.0005;
 scene.add(sunLight);
 
-// Indoor tactical overhead lights
 for (const lz of [8, -6, -20, -34]) {
   const pl = new THREE.PointLight(0xd8e8ff, 12, 26, 1.8);
   pl.position.set(0, 5.2, lz);
   scene.add(pl);
 }
 
-// Floor
 const floor = new THREE.Mesh(
   new THREE.PlaneGeometry(80, 90),
   new THREE.MeshStandardMaterial({ color: 0x1c222b, roughness: 0.85, metalness: 0.1 })
@@ -124,7 +100,6 @@ const grid = new THREE.GridHelper(80, 40, 0x344152, 0x222a35);
 grid.position.y = 0.01;
 scene.add(grid);
 
-// State
 const colliders = [];
 const envHitMeshes = [floor];
 
@@ -179,10 +154,6 @@ numSens.addEventListener('change', () => applySettings(true));
 
 let mouseDown = false;
 let rightMouseDown = false;
-let shotsFired = 0;
-let shotsHit = 0;
-let kills = 0;
-let score = 0;
 let playerHp = 100;
 let playerArmor = 50;
 let flashbangs = 2;
@@ -190,6 +161,7 @@ let flashTemplate = null;
 const activeFlashbangs = [];
 let damageFlash = 0;
 let hitmarkerTimer = 0;
+let wallTuckSmooth = 0;
 let ready = false;
 let selectedPrimary = 'scar';
 let selectedSecondary = 'glock19';
@@ -199,10 +171,7 @@ primaryBtns.forEach((btn) => {
     primaryBtns.forEach((b) => b.classList.remove('active'));
     btn.classList.add('active');
     selectedPrimary = btn.dataset.wep;
-    if (ready) {
-      weapons.setLoadout(selectedPrimary, selectedSecondary);
-      refreshWeaponHud();
-    }
+    if (ready) weapons.setLoadout(selectedPrimary, selectedSecondary);
   });
 });
 
@@ -211,10 +180,7 @@ secondaryBtns.forEach((btn) => {
     secondaryBtns.forEach((b) => b.classList.remove('active'));
     btn.classList.add('active');
     selectedSecondary = btn.dataset.wep;
-    if (ready) {
-      weapons.setLoadout(selectedPrimary, selectedSecondary);
-      refreshWeaponHud();
-    }
+    if (ready) weapons.setLoadout(selectedPrimary, selectedSecondary);
   });
 });
 
@@ -248,7 +214,6 @@ async function buildArenaAndLoad() {
     });
   });
 
-  // 1. Sculta Killhouse Perimeter Walls (4m modules)
   for (let x = -20; x <= 20; x += 4) {
     placeScultaProp(wallGltf.scene, x, -42, 0);
     placeScultaProp(wallGltf.scene, x, 24, 0);
@@ -258,7 +223,6 @@ async function buildArenaAndLoad() {
     placeScultaProp(wallGltf.scene, 22, z, Math.PI / 2);
   }
 
-  // 2. Sculta Interior Breach Partitions (with doorways for CQB peeking)
   for (const x of [-18, -14, -2, 2, 14, 18]) {
     placeScultaProp(wallGltf.scene, x, -10, 0);
   }
@@ -266,7 +230,6 @@ async function buildArenaAndLoad() {
     placeScultaProp(wallGltf.scene, x, -24, 0);
   }
 
-  // 3. Sculta Tactical Supply Crates
   const crateSpots = [
     { x: -5.5, z: 2, r: 0.1 },
     { x: 5.5, z: 2, r: -0.1 },
@@ -276,7 +239,6 @@ async function buildArenaAndLoad() {
   ];
   for (const c of crateSpots) placeScultaProp(crateGltf.scene, c.x, c.z, c.r);
 
-  // 4. Sculta Concrete Cover Barriers
   const barrierSpots = [
     { x: -6, z: 7, r: 0 },
     { x: 6, z: 7, r: 0 },
@@ -288,7 +250,6 @@ async function buildArenaAndLoad() {
   ];
   for (const b of barrierSpots) placeScultaProp(barrierGltf.scene, b.x, b.z, b.r);
 
-  // 5. Sculta Sculpted Pine Trees around the exterior perimeter & courtyard corners
   const treeSpots = [
     { x: -26, z: -36, s: 1.1 }, { x: -27, z: -18, s: 0.95 }, { x: -26, z: 4, s: 1.2 },
     { x: 26, z: -34, s: 1.15 }, { x: 27, z: -12, s: 1.0 },  { x: 26, z: 8, s: 1.1 },
@@ -298,15 +259,14 @@ async function buildArenaAndLoad() {
 
   await Promise.all([weapons.loadAll(), enemies.loadAssets()]);
   weapons.setLoadout(selectedPrimary, selectedSecondary);
-  refreshWeaponHud();
   enemies.spawnWave(1);
   ready = true;
-  loadStatus.textContent = 'Ready — 6 Sculta Weapons, Killhouse & Operatives loaded';
+  loadStatus.textContent = 'READY // ALL SCULTA ASSETS LOADED';
 }
 
 buildArenaAndLoad().catch((err) => {
-  loadStatus.textContent = 'Load error: ' + err.message;
-  loadStatus.style.color = '#ff7b72';
+  loadStatus.textContent = 'LOAD ERROR: ' + err.message;
+  loadStatus.style.color = '#ff4655';
 });
 
 btnPlay.addEventListener('click', () => {
@@ -320,6 +280,7 @@ document.addEventListener('pointerlockchange', () => {
   if (!locked) {
     mouseDown = false;
     rightMouseDown = false;
+    player.resetInputs();
   }
 });
 
@@ -342,8 +303,8 @@ window.addEventListener('contextmenu', (e) => e.preventDefault());
 
 window.addEventListener('keydown', (e) => {
   if (document.pointerLockElement !== renderer.domElement) return;
-  if (e.code === 'Digit1') switchWeapon(weapons.primaryId);
-  if (e.code === 'Digit2') switchWeapon(weapons.secondaryId);
+  if (e.code === 'Digit1') weapons.switchTo(weapons.primaryId);
+  if (e.code === 'Digit2') weapons.switchTo(weapons.secondaryId);
   if (e.code === 'KeyG') throwFlashbang();
   if (e.code === 'KeyR') {
     if (weapons.startReload()) sound.playReload();
@@ -352,24 +313,8 @@ window.addEventListener('keydown', (e) => {
     const delta = e.code === 'BracketRight' ? 0.1 : -0.1;
     setSens.value = THREE.MathUtils.clamp(parseFloat(setSens.value) + delta, 0.05, 5.0);
     applySettings(false);
-    addFeedItem(`SENSITIVITY: ${player.sensitivity.toFixed(2)}x`, false);
   }
 });
-
-function refreshWeaponHud() {
-  const w = weapons.active;
-  if (!w) return;
-  hudWeaponName.textContent = w.cfg.name;
-  hudWeaponCal.textContent = w.cfg.caliber;
-  hudReserve.textContent = w.cfg.magSize;
-  slot1.classList.toggle('active', weapons.activeId === weapons.primaryId);
-  slot2.classList.toggle('active', weapons.activeId === weapons.secondaryId);
-}
-
-function switchWeapon(id) {
-  weapons.switchTo(id);
-  refreshWeaponHud();
-}
 
 function throwFlashbang() {
   if (flashbangs <= 0 || !flashTemplate) return;
@@ -384,6 +329,7 @@ function throwFlashbang() {
 }
 
 const raycaster = new THREE.Raycaster();
+const tuckRay = new THREE.Raycaster();
 
 function tryFire() {
   if (!weapons.canFire()) {
@@ -395,7 +341,6 @@ function tryFire() {
 
   const w = weapons.active;
   weapons.triggerFire();
-  shotsFired += 1;
 
   sound.playGunshot(w.cfg.id);
   if (w.cfg.boltCycleTime > 0) sound.playBoltCycle();
@@ -445,19 +390,12 @@ function tryFire() {
         const res = enemies.damageEnemy(hit.object.userData.targetRef, w.cfg.damage, isHead);
         vfx.spawnImpactSparks(hit.point, normal, true);
 
-        score += isHead ? 150 : 50;
-        if (res.killed) {
-          kills += 1;
-          score += isHead ? 300 : 150;
-          addFeedItem(`${w.cfg.name} ${isHead ? 'HEADSHOT' : 'NEUTRALIZED'} (+${res.dmg})`, isHead);
-          if (enemies.enemies.length === 0) {
-            const nextWave = enemies.wave + 1;
-            playerArmor = Math.min(50, playerArmor + 25);
-            playerHp = Math.min(100, playerHp + 20);
-            flashbangs = Math.min(3, flashbangs + 1);
-            enemies.spawnWave(nextWave);
-            addFeedItem(`SECTOR CLEARED — WAVE ${nextWave}`, false);
-          }
+        if (res.killed && enemies.enemies.length === 0) {
+          const nextWave = enemies.wave + 1;
+          playerArmor = Math.min(50, playerArmor + 25);
+          playerHp = Math.min(100, playerHp + 20);
+          flashbangs = Math.min(3, flashbangs + 1);
+          enemies.spawnWave(nextWave);
         }
       } else {
         vfx.spawnImpactSparks(hit.point, normal, false);
@@ -468,7 +406,6 @@ function tryFire() {
   }
 
   if (anyHit) {
-    shotsHit += 1;
     sound.playHit(anyHead);
     showHitmarker(anyHead);
   }
@@ -476,8 +413,7 @@ function tryFire() {
 
 function handleEnemyFire(origin, targetPos, dist) {
   vfx.spawnTracer(origin, targetPos, true);
-  // Accuracy falls off with distance & player movement/lean
-  const hitChance = Math.max(0.15, 0.55 - dist * 0.012 - (player.speed > 6 ? 0.18 : 0));
+  const hitChance = Math.max(0.15, 0.52 - dist * 0.012 - (player.speed > 6 ? 0.18 : 0));
   if (Math.random() < hitChance) {
     let dmg = 11;
     if (playerArmor > 0) {
@@ -487,14 +423,13 @@ function handleEnemyFire(origin, targetPos, dist) {
     }
     playerHp = Math.max(0, playerHp - dmg);
     damageFlash = 0.25;
-    player.addRecoil(0.05, (Math.random() - 0.5) * 0.06);
+    player.addRecoil(0.035, (Math.random() - 0.5) * 0.04);
 
     if (playerHp <= 0) {
       playerHp = 100;
       playerArmor = 50;
-      score = Math.max(0, score - 250);
+      flashbangs = 2;
       player.position.set(0, 0, 14);
-      addFeedItem('OPERATOR DOWN — REDEPLOYED', true);
     }
   }
 }
@@ -505,15 +440,6 @@ function showHitmarker(isHeadshot) {
   hitmarker.classList.toggle('headshot', isHeadshot);
 }
 
-function addFeedItem(text, isHeadshot) {
-  const el = document.createElement('div');
-  el.className = 'feed-item' + (isHeadshot ? ' headshot' : '');
-  el.textContent = text;
-  killFeed.prepend(el);
-  while (killFeed.children.length > 4) killFeed.lastChild.remove();
-  setTimeout(() => el.remove(), 3200);
-}
-
 window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
@@ -522,6 +448,7 @@ window.addEventListener('resize', () => {
 });
 
 const clock = new THREE.Clock();
+const _fwd = new THREE.Vector3();
 
 function animate() {
   requestAnimationFrame(animate);
@@ -536,11 +463,19 @@ function animate() {
     const targetFov = THREE.MathUtils.lerp(player.baseFov, wCfg.adsFov, weapons.adsFactor);
 
     player.update(dt, weapons.adsFactor, targetFov);
-    weapons.update(dt, rightMouseDown, player.speed, player.stance, player.leanAmount);
+
+    // Wall-proximity weapon tuck check
+    _fwd.set(0, 0, -1).applyQuaternion(camera.quaternion);
+    tuckRay.set(camera.position, _fwd);
+    tuckRay.far = 0.85;
+    const wallHits = tuckRay.intersectObjects(envHitMeshes, false);
+    const targetTuck = wallHits.length > 0 ? THREE.MathUtils.clamp((0.85 - wallHits[0].distance) / 0.5, 0, 1) : 0;
+    wallTuckSmooth = THREE.MathUtils.lerp(wallTuckSmooth, targetTuck, 1 - Math.exp(-16 * dt));
+
+    weapons.update(dt, rightMouseDown, player.speed, player.stance, player.leanAmount, wallTuckSmooth);
     enemies.update(dt, player.position, envHitMeshes, handleEnemyFire);
     vfx.update(dt);
 
-    // Update thrown M84 Flashbangs
     for (let i = activeFlashbangs.length - 1; i >= 0; i--) {
       const f = activeFlashbangs[i];
       f.timer -= dt;
@@ -555,17 +490,15 @@ function animate() {
         f.vel.z *= 0.7;
       }
       if (f.timer <= 0) {
-        const stunned = enemies.stunNear(f.mesh.position, 12, 3.2);
+        enemies.stunNear(f.mesh.position, 12, 3.2);
         vfx.spawnMuzzleFlash(f.mesh.position.clone().add(new THREE.Vector3(0, 0.2, 0)));
         vfx.spawnImpactSparks(f.mesh.position, new THREE.Vector3(0, 1, 0), false);
         sound.playFlashbang();
-        addFeedItem(`FLASHBANG DETONATED (${stunned} STUNNED)`, false);
         scene.remove(f.mesh);
         activeFlashbangs.splice(i, 1);
       }
     }
 
-    // Scope overlay & 3D EOTech crosshair transition
     const scoped = wCfg.isScoped && weapons.adsFactor > 0.72;
     scopeOverlay.classList.toggle('hidden', !scoped);
     const hideCrosshair = scoped || (!wCfg.isScoped && weapons.adsFactor > 0.45);
@@ -582,20 +515,6 @@ function animate() {
       damageFlash = Math.max(0, damageFlash - dt);
       damageVignette.style.opacity = String(damageFlash / 0.25);
     }
-
-    hudWave.textContent = enemies.wave;
-    hudScore.textContent = score;
-    hudHostiles.textContent = enemies.enemies.length;
-    hudKills.textContent = kills;
-    hudHp.textContent = playerHp;
-    hudArmor.textContent = playerArmor;
-    hudAcc.textContent = shotsFired > 0 ? `${Math.round((shotsHit / shotsFired) * 100)}%` : '100%';
-    const leanTag = player.leanDir === -1 ? ' • LEAN L' : (player.leanDir === 1 ? ' • LEAN R' : '');
-    hudStance.textContent = player.stance + leanTag;
-    hudSpeed.textContent = `${player.speed.toFixed(1)} m/s`;
-    hudAmmo.textContent = weapons.active.ammo;
-    hudFlashCount.textContent = flashbangs;
-    hudReloadBadge.classList.toggle('hidden', !weapons.isReloading);
   }
 
   composer.render();

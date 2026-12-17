@@ -68,6 +68,10 @@ export class PlayerController {
     });
   }
 
+  resetInputs() {
+    this.keys = {};
+  }
+
   _startSlide() {
     this.slideTimer = 0.52;
     const forward = new THREE.Vector3(-Math.sin(this.yaw), 0, -Math.cos(this.yaw));

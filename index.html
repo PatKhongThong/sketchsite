@@ -3,7 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>BREACH PROTOCOL // CQB Tactical FPS</title>
+  <title>BREACH PROTOCOL // Tactical FPS</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Teko:wght@500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="css/style.css" />
   <script type="importmap">
     {
@@ -27,36 +30,11 @@
       <div class="reticle-h"></div>
       <div class="reticle-v"></div>
       <div class="reticle-dot"></div>
-      <div class="mildot-ticks"></div>
     </div>
   </div>
 
-  <!-- HUD -->
+  <!-- Minimal Controls-Only In-Game HUD -->
   <div id="hud">
-    <div id="top-bar">
-      <div class="hud-chip">
-        <span class="label">WAVE</span>
-        <span id="hud-wave" class="value">1</span>
-      </div>
-      <div class="hud-chip">
-        <span class="label">SCORE</span>
-        <span id="hud-score" class="value">0</span>
-      </div>
-      <div class="hud-chip">
-        <span class="label">ACCURACY</span>
-        <span id="hud-acc" class="value">100%</span>
-      </div>
-      <div class="hud-chip">
-        <span class="label">HOSTILES</span>
-        <span id="hud-hostiles" class="value">0</span>
-      </div>
-      <div class="hud-chip">
-        <span class="label">KILLS</span>
-        <span id="hud-kills" class="value">0</span>
-      </div>
-    </div>
-
-    <!-- Dynamic Crosshair -->
     <div id="crosshair">
       <div class="ch-line ch-top"></div>
       <div class="ch-line ch-bottom"></div>
@@ -65,87 +43,44 @@
       <div class="ch-dot"></div>
     </div>
 
-    <!-- Hitmarker -->
     <div id="hitmarker" class="hidden">
       <span class="hm-diag hm-1"></span>
       <span class="hm-diag hm-2"></span>
     </div>
 
-    <!-- Floating Kill / Damage Feed -->
-    <div id="kill-feed"></div>
-
-    <!-- Bottom Weapon & Movement HUD -->
-    <div id="bottom-bar">
-      <div class="hud-panel stance-panel">
-        <div class="vitals-row">
-          <div class="vital-box">
-            <span class="vital-label">HP</span>
-            <span id="hud-hp" class="vital-val hp">100</span>
-          </div>
-          <div class="vital-box">
-            <span class="vital-label">ARMOR</span>
-            <span id="hud-armor" class="vital-val armor">50</span>
-          </div>
-          <span id="hud-stance" class="badge">STANDING</span>
-          <span id="hud-speed" class="subvalue">0.0 m/s</span>
-        </div>
-        <div class="controls-hint">
-          WASD Move &bull; SHIFT Sprint &bull; C Crouch &bull; SHIFT+C Slide &bull; Q/E Lean &bull; SPACE Jump
-        </div>
-      </div>
-
-      <div class="hud-panel weapon-panel">
-        <div class="weapon-header">
-          <span id="hud-weapon-name" class="weapon-name">FN SCAR-H</span>
-          <span id="hud-weapon-cal" class="weapon-cal">7.62×51mm NATO</span>
-        </div>
-        <div class="ammo-row">
-          <span id="hud-ammo" class="ammo-cur">20</span>
-          <span class="ammo-sep">/</span>
-          <span id="hud-reserve" class="ammo-max">20</span>
-          <span id="hud-reload-badge" class="reload-badge hidden">RELOADING</span>
-        </div>
-        <div class="weapon-slots">
-          <span id="slot-1" class="slot active">[1] PRIMARY</span>
-          <span id="slot-2" class="slot">[2] SECONDARY</span>
-          <span class="slot">[G] FLASH (<span id="hud-flash-count">2</span>)</span>
-          <span class="slot">[R] RELOAD</span>
-          <span class="slot">[RMB] ADS</span>
-        </div>
-      </div>
+    <div id="controls-bar">
+      <span><b>LMB</b> FIRE</span>
+      <span><b>RMB</b> ADS</span>
+      <span><b>1 / 2</b> WEAPON</span>
+      <span><b>R</b> RELOAD</span>
+      <span><b>G</b> FLASH</span>
+      <span><b>Q / E</b> LEAN</span>
+      <span><b>SHIFT+C</b> SLIDE</span>
+      <span><b>[ / ]</b> SENS</span>
+      <span><b>ESC</b> MENU</span>
     </div>
   </div>
 
-  <!-- Start / Pause Menu Overlay -->
+  <!-- Valorant-Themed Lobby & Settings Overlay -->
   <div id="menu-overlay">
     <div class="menu-card">
-      <div class="menu-tag">CQB TACTICAL BREACH // SCULTA 3D + WEBGL2 PBR</div>
+      <div class="menu-tag">// TACTICAL CQB PROTOCOL</div>
       <h1>BREACH PROTOCOL</h1>
-      <p class="menu-sub">Clear rooms, lean corners (Q/E), aim through true 3D optics, and eliminate armored hostile operatives. Headshots are lethal.</p>
-      <div class="menu-grid">
-        <div><strong>LMB / RMB</strong> Fire / ADS</div>
-        <div><strong>1 / 2</strong> Primary / Secondary</div>
-        <div><strong>R / G</strong> Reload / Flashbang</div>
-        <div><strong>Q / E</strong> Toggle Lean</div>
-        <div><strong>WASD / SHIFT</strong> Move / Sprint</div>
-        <div><strong>C / SHIFT+C</strong> Crouch / Slide</div>
-        <div><strong>[ / ]</strong> Live Sens - / +</div>
-        <div><strong>SPACE</strong> Jump</div>
-      </div>
+      <p class="menu-sub">Sculta 3D arsenal, articulated bolt &amp; mag animations, toggle lean, and armored CQB operatives.</p>
 
       <div class="loadout-box">
-        <div class="settings-title">LOADOUT SELECTION</div>
+        <div class="settings-title">ARSENAL LOADOUT</div>
         <div class="loadout-row">
-          <span class="loadout-label">PRIMARY [1]</span>
+          <span class="loadout-label">PRIMARY // SLOT [1]</span>
           <div class="loadout-btns" id="primary-btns">
             <button type="button" class="loadout-btn active" data-wep="scar">SCAR-H</button>
             <button type="button" class="loadout-btn" data-wep="mp5sd">MP5SD</button>
-            <button type="button" class="loadout-btn" data-wep="m4">M4 SHOTGUN</button>
-            <button type="button" class="loadout-btn" data-wep="awp">AWP</button>
+            <button type="button" class="loadout-btn" data-wep="m4">BENELLI M4</button>
+            <button type="button" class="loadout-btn" data-wep="awp">AI AWP</button>
           </div>
         </div>
         <div class="loadout-row">
-          <span class="loadout-label">SECONDARY [2]</span>
+          <span class="loadout-label">SECONDARY // SLOT [2]</span>
           <div class="loadout-btns" id="secondary-btns">
             <button type="button" class="loadout-btn active" data-wep="glock19">GLOCK 19</button>
             <button type="button" class="loadout-btn" data-wep="deagle">DEAGLE .50</button>
@@ -156,29 +91,29 @@
       <div class="settings-box">
         <div class="settings-title">TACTICAL SETTINGS</div>
         <div class="setting-row">
-          <label for="set-sens">Mouse Sensitivity <input id="num-sens" class="num-input" type="number" min="0.05" max="5.0" step="0.05" value="1.00" /></label>
+          <label for="set-sens">MOUSE SENSITIVITY <input id="num-sens" class="num-input" type="number" min="0.05" max="5.0" step="0.05" value="1.00" /></label>
           <input id="set-sens" type="range" min="0.05" max="5.0" step="0.05" value="1.0" />
         </div>
         <div class="setting-row">
-          <label for="set-ads-sens">ADS Sensitivity <span id="val-ads-sens">0.55x</span></label>
+          <label for="set-ads-sens">ADS MULTIPLIER <span id="val-ads-sens">0.55x</span></label>
           <input id="set-ads-sens" type="range" min="0.2" max="1.2" step="0.05" value="0.55" />
         </div>
         <div class="setting-row">
-          <label for="set-fov">Field of View <span id="val-fov">80°</span></label>
+          <label for="set-fov">FIELD OF VIEW <span id="val-fov">80°</span></label>
           <input id="set-fov" type="range" min="65" max="105" step="1" value="80" />
         </div>
         <div class="setting-row">
-          <label for="set-vol">Master Volume <span id="val-vol">80%</span></label>
+          <label for="set-vol">MASTER VOLUME <span id="val-vol">80%</span></label>
           <input id="set-vol" type="range" min="0" max="1" step="0.05" value="0.8" />
         </div>
         <div class="setting-row checkbox-row">
-          <label for="set-toggle-lean">Toggle Lean (Q / E)</label>
+          <label for="set-toggle-lean">TOGGLE LEAN (Q / E)</label>
           <input id="set-toggle-lean" type="checkbox" checked />
         </div>
       </div>
 
-      <button id="btn-play">CLICK TO DEPLOY</button>
-      <div id="load-status" class="load-status">Loading Sculta 3D models...</div>
+      <button id="btn-play">DEPLOY</button>
+      <div id="load-status" class="load-status">LOADING SCULTA 3D ASSETS...</div>
     </div>
   </div>
 

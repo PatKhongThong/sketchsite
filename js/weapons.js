@@ -301,7 +301,7 @@ export class WeaponManager {
     return w.cfg.ejectLocal.clone().applyMatrix4(w.root.matrixWorld);
   }
 
-  update(dt, aiming, playerSpeed, stance, leanAmount = 0) {
+  update(dt, aiming, playerSpeed, stance, leanAmount = 0, wallTuck = 0) {
     const w = this.active;
     if (!w) return;
 
@@ -380,8 +380,8 @@ export class WeaponManager {
 
     this.holder.position.set(
       basePos.x + bobX,
-      basePos.y - bobY + breathY - (this.isReloading ? 0.05 : 0),
-      basePos.z + this.recoilOffsetZ
+      basePos.y - bobY + breathY - (this.isReloading ? 0.05 : 0) + wallTuck * 0.04,
+      basePos.z + this.recoilOffsetZ + wallTuck * 0.16
     );
 
     const sprintRotY = stance === 'SPRINT' ? 0.42 : 0;
@@ -390,7 +390,7 @@ export class WeaponManager {
     const leanCantZ = -leanAmount * 0.14;
 
     this.holder.rotation.set(
-      this.recoilRotX + sprintRotX,
+      this.recoilRotX + sprintRotX + wallTuck * 0.38,
       THREE.MathUtils.lerp(this.holder.rotation.y, sprintRotY, 1 - Math.exp(-12 * dt)),
       THREE.MathUtils.lerp(this.holder.rotation.z, reloadRotZ + leanCantZ, 1 - Math.exp(-14 * dt))
     );
