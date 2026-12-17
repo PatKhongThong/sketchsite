@@ -311,7 +311,7 @@ export class WeaponManager {
     if (this.fireTimer > 0) this.fireTimer -= dt;
 
     const targetAds = (aiming && !this.isReloading && stance !== 'SPRINT') ? 1 : 0;
-    this.adsFactor = THREE.MathUtils.lerp(this.adsFactor, targetAds, 1 - Math.exp(-15 * dt));
+    this.adsFactor = THREE.MathUtils.lerp(this.adsFactor, targetAds, 1 - Math.exp(-18 * dt));
 
     w.root.visible = w.cfg.isScoped ? this.adsFactor < 0.72 : true;
 

@@ -44,42 +44,10 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.08;
 container.appendChild(renderer.domElement);
 
-// Scene & SkyDome
+// Scene & Camera
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x131d2b);
-scene.fog = new THREE.FogExp2(0x1a2636, 0.011);
-
-const skyGeo = new THREE.SphereGeometry(160, 24, 16);
-const skyMat = new THREE.ShaderMaterial({
-  side: THREE.BackSide,
-  depthWrite: false,
-  uniforms: {
-    topColor: { value: new THREE.Color(0x0b1524) },
-    midColor: { value: new THREE.Color(0x283c52) },
-    bottomColor: { value: new THREE.Color(0xa66238) }
-  },
-  vertexShader: `
-    varying vec3 vWorldPos;
-    void main() {
-      vec4 wp = modelMatrix * vec4(position, 1.0);
-      vWorldPos = wp.xyz;
-      gl_Position = projectionMatrix * viewMatrix * wp;
-    }
-  `,
-  fragmentShader: `
-    uniform vec3 topColor;
-    uniform vec3 midColor;
-    uniform vec3 bottomColor;
-    varying vec3 vWorldPos;
-    void main() {
-      float h = normalize(vWorldPos).y;
-      vec3 col = mix(midColor, topColor, smoothstep(0.0, 0.55, max(h, 0.0)));
-      col = mix(bottomColor, col, smoothstep(-0.08, 0.18, h));
-      gl_FragColor = vec4(col, 1.0);
-    }
-  `
-});
-scene.add(new THREE.Mesh(skyGeo, skyMat));
+scene.background = new THREE.Color(0x111822);
+scene.fog = new THREE.FogExp2(0x111822, 0.014);
 
 const camera = new THREE.PerspectiveCamera(80, window.innerWidth / window.innerHeight, 0.04, 200);
 scene.add(camera);
@@ -98,32 +66,26 @@ const bloomPass = new UnrealBloomPass(
 composer.addPass(bloomPass);
 composer.addPass(new OutputPass());
 
-// Tactical Golden-Hour + Overhead Floodlight Lighting
-scene.add(new THREE.HemisphereLight(0xc2d8f0, 0x2b303a, 0.85));
+// Clean Tactical Killhouse Lighting
+scene.add(new THREE.HemisphereLight(0xb8cde8, 0x222730, 0.75));
 
-const sunLight = new THREE.DirectionalLight(0xffd7a3, 3.0);
-sunLight.position.set(24, 30, 18);
+const sunLight = new THREE.DirectionalLight(0xfff4e6, 2.5);
+sunLight.position.set(20, 30, 18);
 sunLight.castShadow = true;
 sunLight.shadow.mapSize.set(2048, 2048);
 sunLight.shadow.camera.near = 2;
-sunLight.shadow.camera.far = 105;
-sunLight.shadow.camera.left = -38;
-sunLight.shadow.camera.right = 38;
-sunLight.shadow.camera.top = 48;
-sunLight.shadow.camera.bottom = -48;
+sunLight.shadow.camera.far = 100;
+sunLight.shadow.camera.left = -36;
+sunLight.shadow.camera.right = 36;
+sunLight.shadow.camera.top = 46;
+sunLight.shadow.camera.bottom = -46;
 sunLight.shadow.bias = -0.0005;
 scene.add(sunLight);
 
-// Overhead Killhouse Light Rigs
-const fixtureGeo = new THREE.BoxGeometry(2.6, 0.12, 0.45);
-const fixtureMat = new THREE.MeshBasicMaterial({ color: 0xe6f2ff });
 for (const lz of [8, -6, -20, -34]) {
-  const pl = new THREE.PointLight(0xdcebff, 16, 28, 1.6);
-  pl.position.set(0, 5.4, lz);
+  const pl = new THREE.PointLight(0xdcebff, 14, 26, 1.7);
+  pl.position.set(0, 5.2, lz);
   scene.add(pl);
-  const fix = new THREE.Mesh(fixtureGeo, fixtureMat);
-  fix.position.set(0, 5.6, lz);
-  scene.add(fix);
 }
 
 // Procedural Tiled Concrete Floor with Tactical Breach Markings
@@ -174,22 +136,6 @@ const floor = new THREE.Mesh(
 floor.rotation.x = -Math.PI / 2;
 floor.receiveShadow = true;
 scene.add(floor);
-
-// Floating Atmospheric Dust Motes
-const dustCount = 240;
-const dustPositions = new Float32Array(dustCount * 3);
-for (let i = 0; i < dustCount; i++) {
-  dustPositions[i * 3] = (Math.random() - 0.5) * 44;
-  dustPositions[i * 3 + 1] = 0.5 + Math.random() * 5.0;
-  dustPositions[i * 3 + 2] = -40 + Math.random() * 64;
-}
-const dustGeo = new THREE.BufferGeometry();
-dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPositions, 3));
-const dustPoints = new THREE.Points(
-  dustGeo,
-  new THREE.PointsMaterial({ color: 0xffe4b8, size: 0.05, transparent: true, opacity: 0.45 })
-);
-scene.add(dustPoints);
 
 // 3D Tactical Weapon Laser Beam
 const laserGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
@@ -596,9 +542,6 @@ function animate() {
     } else {
       vfx.setLaserDot(null, false);
     }
-
-    // Drift atmospheric dust motes
-    dustPoints.rotation.y += dt * 0.012;
 
     for (let i = activeFlashbangs.length - 1; i >= 0; i--) {
       const f = activeFlashbangs[i];
