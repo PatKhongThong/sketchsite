@@ -12,12 +12,12 @@ export class VFXManager {
     this.smokes = [];
     this.decals = [];
 
-    this.tracerGeo = new THREE.CylinderGeometry(0.015, 0.015, 3.6, 6);
+    this.tracerGeo = new THREE.CylinderGeometry(0.005, 0.005, 2.4, 6);
     this.tracerGeo.rotateX(Math.PI / 2);
     this.tracerMat = new THREE.MeshBasicMaterial({ color: 0xffdf7a });
     this.enemyTracerMat = new THREE.MeshBasicMaterial({ color: 0xff4655 });
 
-    this.casingGeo = new THREE.CylinderGeometry(0.009, 0.009, 0.06, 8);
+    this.casingGeo = new THREE.CylinderGeometry(0.006, 0.006, 0.045, 8);
     this.casingGeo.rotateX(Math.PI / 2);
     this.casingMat = new THREE.MeshStandardMaterial({
       color: 0xe6b84c,
@@ -25,31 +25,31 @@ export class VFXManager {
       roughness: 0.16
     });
 
-    this.sparkGeo = new THREE.BoxGeometry(0.03, 0.03, 0.14);
+    this.sparkGeo = new THREE.BoxGeometry(0.018, 0.018, 0.09);
     this.sparkMat = new THREE.MeshBasicMaterial({ color: 0xffb347 });
     this.bloodSparkMat = new THREE.MeshBasicMaterial({ color: 0xff4655 });
 
-    this.flashCoreGeo = new THREE.OctahedronGeometry(0.13, 0);
-    this.flashSpikeGeo = new THREE.ConeGeometry(0.075, 0.36, 5);
+    this.flashCoreGeo = new THREE.OctahedronGeometry(0.042, 0);
+    this.flashSpikeGeo = new THREE.ConeGeometry(0.024, 0.11, 5);
     this.flashSpikeGeo.rotateX(Math.PI / 2);
-    this.flashCoreMat = new THREE.MeshBasicMaterial({ color: 0xfff8dc, transparent: true, opacity: 0.98 });
-    this.flashSpikeMat = new THREE.MeshBasicMaterial({ color: 0xff9f2e, transparent: true, opacity: 0.90 });
+    this.flashCoreMat = new THREE.MeshBasicMaterial({ color: 0xfff8dc, transparent: true, opacity: 0.85 });
+    this.flashSpikeMat = new THREE.MeshBasicMaterial({ color: 0xff9f2e, transparent: true, opacity: 0.72 });
 
-    this.smokeGeo = new THREE.DodecahedronGeometry(0.11, 0);
-    this.smokeMat = new THREE.MeshBasicMaterial({ color: 0xaab4c2, transparent: true, opacity: 0.28 });
+    this.smokeGeo = new THREE.DodecahedronGeometry(0.032, 0);
+    this.smokeMat = new THREE.MeshBasicMaterial({ color: 0xaab4c2, transparent: true, opacity: 0.18 });
 
-    this.decalGeo = new THREE.CircleGeometry(0.055, 8);
+    this.decalGeo = new THREE.CircleGeometry(0.045, 8);
     this.decalMat = new THREE.MeshBasicMaterial({ color: 0x0b0e12, transparent: true, opacity: 0.85, depthWrite: false });
 
     // Tactical laser dot
     this.laserDot = new THREE.Mesh(
-      new THREE.SphereGeometry(0.024, 8, 8),
+      new THREE.SphereGeometry(0.022, 8, 8),
       new THREE.MeshBasicMaterial({ color: 0xff2a3c })
     );
     this.laserDot.visible = false;
     this.scene.add(this.laserDot);
 
-    this.muzzleLight = new THREE.PointLight(0xffaa44, 0, 18, 2);
+    this.muzzleLight = new THREE.PointLight(0xffaa44, 0, 10, 2);
     this.scene.add(this.muzzleLight);
     this.muzzleLightTimer = 0;
 
@@ -63,8 +63,8 @@ export class VFXManager {
 
   spawnMuzzleFlash(worldPos, forwardVec) {
     this.muzzleLight.position.copy(worldPos);
-    this.muzzleLight.intensity = 28;
-    this.muzzleLightTimer = 0.055;
+    this.muzzleLight.intensity = 8;
+    this.muzzleLightTimer = 0.035;
 
     const group = new THREE.Group();
     group.position.copy(worldPos);
@@ -77,13 +77,13 @@ export class VFXManager {
     for (let i = 0; i < 3; i++) {
       const spike = new THREE.Mesh(this.flashSpikeGeo, this.flashSpikeMat);
       spike.rotation.z = (i * Math.PI * 2) / 3 + Math.random() * 0.5;
-      spike.rotation.x = 0.38;
-      spike.position.z = 0.12;
+      spike.rotation.x = 0.35;
+      spike.position.z = 0.04;
       group.add(spike);
     }
 
     this.scene.add(group);
-    this.flashes.push({ group, life: 0.052, maxLife: 0.052 });
+    this.flashes.push({ group, life: 0.032, maxLife: 0.032 });
 
     // Smoke puff
     const smoke = new THREE.Mesh(this.smokeGeo, this.smokeMat);

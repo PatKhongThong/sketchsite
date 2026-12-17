@@ -384,18 +384,21 @@ function placeScultaProp(template, x, z, rotY = 0, scale = 1, addCollider = true
 
 async function buildArenaAndLoad() {
   const gltfLoader = new GLTFLoader();
-  const [barrierGltf, wallGltf, crateGltf, treeGltf, flashGltf, barrelGltf, woodGltf] = await Promise.all([
+  const [barrierGltf, wallGltf, crateGltf, treeGltf, flashGltf, barrelGltf, woodGltf, sandbagGltf, rackGltf, dummyGltf] = await Promise.all([
     gltfLoader.loadAsync('assets/models/barrier.glb'),
     gltfLoader.loadAsync('assets/models/wall.glb'),
     gltfLoader.loadAsync('assets/models/crate.glb'),
     gltfLoader.loadAsync('assets/models/tree.glb'),
     gltfLoader.loadAsync('assets/models/flashbang.glb'),
     gltfLoader.loadAsync('assets/models/explosive_barrel.glb'),
-    gltfLoader.loadAsync('assets/models/wood_barricade.glb')
+    gltfLoader.loadAsync('assets/models/wood_barricade.glb'),
+    gltfLoader.loadAsync('assets/models/sandbag_bunker.glb'),
+    gltfLoader.loadAsync('assets/models/server_rack.glb'),
+    gltfLoader.loadAsync('assets/models/target_dummy.glb')
   ]);
   flashTemplate = flashGltf.scene;
 
-  [barrierGltf, wallGltf, crateGltf, treeGltf, barrelGltf, woodGltf].forEach((g) => {
+  [barrierGltf, wallGltf, crateGltf, treeGltf, barrelGltf, woodGltf, sandbagGltf, rackGltf, dummyGltf].forEach((g) => {
     g.scene.traverse((o) => {
       if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; }
     });
@@ -489,6 +492,17 @@ async function buildArenaAndLoad() {
       }
     });
     woodBarricades.push(woodRef);
+  }
+
+  // 8. Sandbag Bunkers, Tactical Server Racks & Steel Silhouette Targets
+  for (const sb of [{ x: -3.2, z: 5.5, r: 0.18 }, { x: 3.2, z: 5.5, r: -0.18 }, { x: -12, z: -20, r: 0.3 }, { x: 12, z: -20, r: -0.3 }]) {
+    placeScultaProp(sandbagGltf.scene, sb.x, sb.z, sb.r);
+  }
+  for (const sr of [{ x: -19, z: -38, r: 0 }, { x: -17.5, z: -38, r: 0 }, { x: 17.5, z: -38, r: 0 }, { x: 19, z: -38, r: 0 }]) {
+    placeScultaProp(rackGltf.scene, sr.x, sr.z, sr.r);
+  }
+  for (const td of [{ x: -16, z: 4, r: 0.25 }, { x: 16, z: 4, r: -0.25 }, { x: -16, z: -28, r: 0.1 }, { x: 16, z: -28, r: -0.1 }]) {
+    placeScultaProp(dummyGltf.scene, td.x, td.z, td.r);
   }
 
   await Promise.all([weapons.loadAll(), enemies.loadAssets()]);
