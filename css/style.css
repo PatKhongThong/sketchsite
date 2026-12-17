@@ -515,3 +515,20 @@ html, body {
   accent-color: #f0883e;
   cursor: pointer;
 }
+
+#menu-overlay, .menu-card, .settings-box, .settings-box input {
+  pointer-events: auto;
+  user-select: auto;
+}
+
+.num-input {
+  width: 68px;
+  background: rgba(12, 16, 22, 0.9);
+  border: 1px solid rgba(121, 192, 255, 0.4);
+  border-radius: 4px;
+  color: #79c0ff;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 2px 6px;
+  text-align: right;
+}

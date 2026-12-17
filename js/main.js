@@ -41,11 +41,11 @@ const slot2 = document.getElementById('slot-2');
 
 // Settings elements
 const setSens = document.getElementById('set-sens');
+const numSens = document.getElementById('num-sens');
 const setAdsSens = document.getElementById('set-ads-sens');
 const setFov = document.getElementById('set-fov');
 const setVol = document.getElementById('set-vol');
 const setToggleLean = document.getElementById('set-toggle-lean');
-const valSens = document.getElementById('val-sens');
 const valAdsSens = document.getElementById('val-ads-sens');
 const valFov = document.getElementById('val-fov');
 const valVol = document.getElementById('val-vol');
@@ -124,41 +124,6 @@ scene.add(grid);
 // State
 const colliders = [];
 const envHitMeshes = [floor];
-const wallMat = new THREE.MeshStandardMaterial({ color: 0x2c3440, roughness: 0.85, metalness: 0.08 });
-const crateMat = new THREE.MeshStandardMaterial({ color: 0x3b4939, roughness: 0.75, metalness: 0.15 });
-
-function addStaticBox(w, h, d, x, y, z, mat = wallMat) {
-  const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
-  mesh.position.set(x, y, z);
-  mesh.castShadow = true;
-  mesh.receiveShadow = true;
-  scene.add(mesh);
-  mesh.updateMatrixWorld(true);
-  colliders.push(new THREE.Box3().setFromObject(mesh));
-  envHitMeshes.push(mesh);
-}
-
-// CQB Killhouse Perimeter & Breach Rooms
-addStaticBox(44, 6, 1, 0, 3, -42); // Back wall
-addStaticBox(44, 6, 1, 0, 3, 24);  // Rear wall
-addStaticBox(1, 6, 66, -22, 3, -9); // Left wall
-addStaticBox(1, 6, 66, 22, 3, -9);  // Right wall
-
-// First Breach Partition (Z = -10, center doorway + flanking doorways)
-addStaticBox(10, 4.2, 0.7, -16.5, 2.1, -10);
-addStaticBox(9, 4.2, 0.7, 0, 2.1, -10);
-addStaticBox(10, 4.2, 0.7, 16.5, 2.1, -10);
-
-// Second Breach Partition (Z = -24, wide center breach)
-addStaticBox(13, 4.2, 0.7, -15, 2.1, -24);
-addStaticBox(13, 4.2, 0.7, 15, 2.1, -24);
-
-// Tactical Crates for Leaning (Q/E) & Cover
-addStaticBox(2.2, 1.5, 2.2, -5.5, 0.75, 2, crateMat);
-addStaticBox(2.2, 1.5, 2.2, 5.5, 0.75, 2, crateMat);
-addStaticBox(2.6, 2.0, 1.8, -11, 1.0, -17, crateMat);
-addStaticBox(2.6, 2.0, 1.8, 11, 1.0, -17, crateMat);
-addStaticBox(2.4, 1.6, 2.4, 0, 0.8, -31, crateMat);
 
 const player = new PlayerController(camera, colliders);
 const weapons = new WeaponManager(camera);
@@ -166,8 +131,12 @@ const vfx = new VFXManager(scene);
 const enemies = new EnemyManager(scene);
 const sound = new SoundEngine();
 
-function applySettings() {
-  const s = parseFloat(setSens.value);
+function applySettings(fromNum = false) {
+  const rawS = parseFloat(fromNum ? numSens.value : setSens.value);
+  const s = THREE.MathUtils.clamp(isNaN(rawS) ? 1.0 : rawS, 0.05, 5.0);
+  setSens.value = s;
+  numSens.value = s.toFixed(2);
+
   const ads = parseFloat(setAdsSens.value);
   const fov = parseInt(setFov.value, 10);
   const vol = parseFloat(setVol.value);
@@ -179,7 +148,6 @@ function applySettings() {
   player.toggleLean = tLean;
   sound.setVolume(vol);
 
-  valSens.textContent = `${s.toFixed(2)}x`;
   valAdsSens.textContent = `${ads.toFixed(2)}x`;
   valFov.textContent = `${fov}°`;
   valVol.textContent = `${Math.round(vol * 100)}%`;
@@ -190,7 +158,7 @@ function applySettings() {
 try {
   const saved = JSON.parse(localStorage.getItem('bp_settings') || 'null');
   if (saved) {
-    if (saved.s !== undefined) setSens.value = saved.s;
+    if (saved.s !== undefined) { setSens.value = saved.s; numSens.value = Number(saved.s).toFixed(2); }
     if (saved.ads !== undefined) setAdsSens.value = saved.ads;
     if (saved.fov !== undefined) setFov.value = saved.fov;
     if (saved.vol !== undefined) setVol.value = saved.vol;
@@ -200,9 +168,11 @@ try {
 applySettings();
 
 [setSens, setAdsSens, setFov, setVol, setToggleLean].forEach((el) => {
-  el.addEventListener('input', applySettings);
-  el.addEventListener('change', applySettings);
+  el.addEventListener('input', () => applySettings(false));
+  el.addEventListener('change', () => applySettings(false));
 });
+numSens.addEventListener('input', () => applySettings(true));
+numSens.addEventListener('change', () => applySettings(true));
 
 let mouseDown = false;
 let rightMouseDown = false;
@@ -216,41 +186,86 @@ let damageFlash = 0;
 let hitmarkerTimer = 0;
 let ready = false;
 
+function placeScultaProp(template, x, z, rotY = 0, scale = 1, addCollider = true) {
+  const obj = template.clone();
+  obj.position.set(x, 0, z);
+  obj.rotation.y = rotY;
+  obj.scale.setScalar(scale);
+  scene.add(obj);
+  obj.updateMatrixWorld(true);
+  if (addCollider) {
+    colliders.push(new THREE.Box3().setFromObject(obj));
+  }
+  obj.traverse((o) => { if (o.isMesh) envHitMeshes.push(o); });
+}
+
 async function buildArenaAndLoad() {
   const gltfLoader = new GLTFLoader();
-  const barrierGltf = await gltfLoader.loadAsync('assets/models/barrier.glb');
-  const barrierTemplate = barrierGltf.scene;
-  barrierTemplate.traverse((o) => {
-    if (o.isMesh) {
-      o.castShadow = true;
-      o.receiveShadow = true;
-    }
+  const [barrierGltf, wallGltf, crateGltf, treeGltf] = await Promise.all([
+    gltfLoader.loadAsync('assets/models/barrier.glb'),
+    gltfLoader.loadAsync('assets/models/wall.glb'),
+    gltfLoader.loadAsync('assets/models/crate.glb'),
+    gltfLoader.loadAsync('assets/models/tree.glb')
+  ]);
+
+  [barrierGltf, wallGltf, crateGltf, treeGltf].forEach((g) => {
+    g.scene.traverse((o) => {
+      if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; }
+    });
   });
 
-  const placements = [
-    { x: -6, z: 7, rotY: 0 },
-    { x: 6, z: 7, rotY: 0 },
-    { x: 0, z: -2, rotY: 0 },
-    { x: -8, z: -14, rotY: 0.25 },
-    { x: 8, z: -14, rotY: -0.25 },
-    { x: -7, z: -29, rotY: 0 },
-    { x: 7, z: -29, rotY: 0 }
-  ];
-
-  for (const p of placements) {
-    const b = barrierTemplate.clone();
-    b.position.set(p.x, 0, p.z);
-    b.rotation.y = p.rotY;
-    scene.add(b);
-    b.updateMatrixWorld(true);
-    colliders.push(new THREE.Box3().setFromObject(b));
-    b.traverse((o) => { if (o.isMesh) envHitMeshes.push(o); });
+  // 1. Sculta Killhouse Perimeter Walls (4m modules)
+  for (let x = -20; x <= 20; x += 4) {
+    placeScultaProp(wallGltf.scene, x, -42, 0);
+    placeScultaProp(wallGltf.scene, x, 24, 0);
   }
+  for (let z = -38; z <= 20; z += 4) {
+    placeScultaProp(wallGltf.scene, -22, z, Math.PI / 2);
+    placeScultaProp(wallGltf.scene, 22, z, Math.PI / 2);
+  }
+
+  // 2. Sculta Interior Breach Partitions (with doorways for CQB peeking)
+  for (const x of [-18, -14, -2, 2, 14, 18]) {
+    placeScultaProp(wallGltf.scene, x, -10, 0);
+  }
+  for (const x of [-18, -14, -10, 10, 14, 18]) {
+    placeScultaProp(wallGltf.scene, x, -24, 0);
+  }
+
+  // 3. Sculta Tactical Supply Crates
+  const crateSpots = [
+    { x: -5.5, z: 2, r: 0.1 },
+    { x: 5.5, z: 2, r: -0.1 },
+    { x: -11, z: -17, r: 0.25 },
+    { x: 11, z: -17, r: -0.25 },
+    { x: 0, z: -31, r: 0.4 }
+  ];
+  for (const c of crateSpots) placeScultaProp(crateGltf.scene, c.x, c.z, c.r);
+
+  // 4. Sculta Concrete Cover Barriers
+  const barrierSpots = [
+    { x: -6, z: 7, r: 0 },
+    { x: 6, z: 7, r: 0 },
+    { x: 0, z: -2, r: 0 },
+    { x: -8, z: -14, r: 0.25 },
+    { x: 8, z: -14, r: -0.25 },
+    { x: -7, z: -29, r: 0 },
+    { x: 7, z: -29, r: 0 }
+  ];
+  for (const b of barrierSpots) placeScultaProp(barrierGltf.scene, b.x, b.z, b.r);
+
+  // 5. Sculta Sculpted Pine Trees around the exterior perimeter & courtyard corners
+  const treeSpots = [
+    { x: -26, z: -36, s: 1.1 }, { x: -27, z: -18, s: 0.95 }, { x: -26, z: 4, s: 1.2 },
+    { x: 26, z: -34, s: 1.15 }, { x: 27, z: -12, s: 1.0 },  { x: 26, z: 8, s: 1.1 },
+    { x: -18, z: -38, s: 0.85 }, { x: 18, z: -38, s: 0.9 }
+  ];
+  for (const t of treeSpots) placeScultaProp(treeGltf.scene, t.x, t.z, Math.random() * 6.28, t.s, false);
 
   await Promise.all([weapons.loadAll(), enemies.loadAssets()]);
   enemies.spawnWave(1);
   ready = true;
-  loadStatus.textContent = 'Ready — Sculta CQB Killhouse & Operatives loaded';
+  loadStatus.textContent = 'Ready — 100% Sculta CQB Killhouse, Props & Operatives loaded';
 }
 
 buildArenaAndLoad().catch((err) => {
@@ -295,6 +310,12 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'Digit2') switchWeapon('awp');
   if (e.code === 'KeyR') {
     if (weapons.startReload()) sound.playReload();
+  }
+  if (e.code === 'BracketLeft' || e.code === 'BracketRight') {
+    const delta = e.code === 'BracketRight' ? 0.1 : -0.1;
+    setSens.value = THREE.MathUtils.clamp(parseFloat(setSens.value) + delta, 0.05, 5.0);
+    applySettings(false);
+    addFeedItem(`SENSITIVITY: ${player.sensitivity.toFixed(2)}x`, false);
   }
 });
 

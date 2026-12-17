@@ -1,0 +1,17 @@
+units("m")
+
+# Reinforced CQB Killhouse Wall Module (4.0m wide x 3.8m tall x 0.55m thick)
+wall_panel = box(3.80, 0.44, 3.60, at=(0, 0, 1.90))
+  | bevel("vertical", 0.03, segs=1)
+  | cut(box(3.30, 0.50, 2.80, at=(0, 0, 1.90)) | scale(1, 0.15, 1))
+  | mat("wall_concrete", color=(0.24, 0.28, 0.34), roughness=0.88)
+
+steel_frame = box(0.22, 0.56, 3.80, at=(-1.89, 0, 1.90))
+  | add(box(0.22, 0.56, 3.80, at=(1.89, 0, 1.90)))
+  | add(box(4.00, 0.58, 0.20, at=(0, 0, 0.10)))
+  | add(box(4.00, 0.58, 0.20, at=(0, 0, 3.70)))
+  | bevel("vertical", 0.02, segs=1)
+  | mat("wall_steel", color=(0.14, 0.16, 0.20), metallic=0.75, roughness=0.40)
+
+hazard_trim = box(3.56, 0.48, 0.08, at=(0, 0, 0.24))
+  | mat("hazard_amber", color=(0.82, 0.56, 0.12), roughness=0.50)
