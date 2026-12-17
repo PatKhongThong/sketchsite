@@ -4,49 +4,87 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 export const ATTACHMENT_OPTIONS = {
   scar: {
     optic: [
-      { id: 'holo', label: 'EOTech Holo', adsFov: 56 },
-      { id: 'acog', label: '2.5x ACOG', adsFov: 36 },
+      { id: 'eotech', label: 'EOTech EXPS3', adsFov: 56 },
+      { id: 'acog', label: 'ACOG 4x32', adsFov: 34 },
+      { id: 'reddot', label: 'Aimpoint T2', adsFov: 58 },
+      { id: 'scope', label: 'LPVO 6x', adsFov: 26 },
       { id: 'clean', label: 'Clean Rail', adsFov: 62 }
     ],
     underbarrel: [
-      { id: 'stubby', label: 'Stubby Grip', recoilMult: 0.80, adsSpeed: 1.0 },
-      { id: 'angled', label: 'Angled Grip', recoilMult: 0.88, adsSpeed: 1.22 },
+      { id: 'stubby', label: 'Stubby Grip', recoilMult: 0.78, adsSpeed: 1.0 },
+      { id: 'angled', label: 'Angled Grip', recoilMult: 0.86, adsSpeed: 1.24 },
       { id: 'none', label: 'No Grip', recoilMult: 1.0, adsSpeed: 1.0 }
     ],
     rail: [
-      { id: 'laser', label: 'Laser Sight', laser: true, flashlight: false, hipMult: 0.60 },
-      { id: 'flashlight', label: 'Flashlight', laser: false, flashlight: true, hipMult: 0.92 },
+      { id: 'laser', label: 'PEQ-15 Laser', laser: true, flashlight: false, hipMult: 0.58 },
+      { id: 'flashlight', label: 'Tac Flashlight', laser: false, flashlight: true, hipMult: 0.92 },
       { id: 'none', label: 'None', laser: false, flashlight: false, hipMult: 1.0 }
+    ]
+  },
+  ak47: {
+    optic: [
+      { id: 'clean', label: 'AK Iron Sights', adsFov: 60 },
+      { id: 'reddot', label: 'Aimpoint T2', adsFov: 56 },
+      { id: 'eotech', label: 'EOTech EXPS3', adsFov: 54 },
+      { id: 'acog', label: 'ACOG 4x32', adsFov: 34 }
+    ],
+    underbarrel: [
+      { id: 'none', label: 'Bakelite Handguard', recoilMult: 1.0, adsSpeed: 1.0 },
+      { id: 'vert', label: 'Vertical Grip', recoilMult: 0.76, adsSpeed: 1.08 },
+      { id: 'angled', label: 'Angled Grip', recoilMult: 0.85, adsSpeed: 1.20 }
+    ],
+    rail: [
+      { id: 'none', label: 'None', laser: false, flashlight: false, hipMult: 1.0 },
+      { id: 'laser', label: 'PEQ-15 Laser', laser: true, flashlight: false, hipMult: 0.60 },
+      { id: 'flashlight', label: 'Tac Flashlight', laser: false, flashlight: true, hipMult: 0.90 }
     ]
   },
   mp5sd: {
     optic: [
-      { id: 'micro', label: 'Micro Red-Dot', adsFov: 60 },
-      { id: 'acog', label: '2x Tactical', adsFov: 42 },
+      { id: 'reddot', label: 'Aimpoint T2', adsFov: 58 },
+      { id: 'eotech', label: 'EOTech EXPS3', adsFov: 56 },
+      { id: 'acog', label: 'ACOG 4x32', adsFov: 38 },
       { id: 'clean', label: 'Clean Rail', adsFov: 64 }
     ],
     underbarrel: [
-      { id: 'none', label: 'No Grip', recoilMult: 1.0, adsSpeed: 1.0 },
-      { id: 'handstop', label: 'Tactical Grip', recoilMult: 0.82, adsSpeed: 1.10 }
+      { id: 'none', label: 'SD Shroud', recoilMult: 1.0, adsSpeed: 1.0 },
+      { id: 'vert', label: 'Tactical Grip', recoilMult: 0.80, adsSpeed: 1.12 }
     ],
     rail: [
-      { id: 'laser', label: 'Laser Sight', laser: true, flashlight: false, hipMult: 0.55 },
-      { id: 'flashlight', label: 'Flashlight', laser: false, flashlight: true, hipMult: 0.90 },
+      { id: 'laser', label: 'PEQ-15 Laser', laser: true, flashlight: false, hipMult: 0.55 },
+      { id: 'flashlight', label: 'Tac Flashlight', laser: false, flashlight: true, hipMult: 0.90 },
+      { id: 'none', label: 'None', laser: false, flashlight: false, hipMult: 1.0 }
+    ]
+  },
+  p90: {
+    optic: [
+      { id: 'reddot', label: 'Aimpoint T2', adsFov: 58 },
+      { id: 'eotech', label: 'EOTech EXPS3', adsFov: 56 },
+      { id: 'acog', label: 'ACOG 4x32', adsFov: 38 },
+      { id: 'clean', label: 'Clean Rail', adsFov: 64 }
+    ],
+    underbarrel: [
+      { id: 'none', label: 'Bullpup Frame', recoilMult: 1.0, adsSpeed: 1.0 }
+    ],
+    rail: [
+      { id: 'laser', label: 'PEQ-15 Laser', laser: true, flashlight: false, hipMult: 0.52 },
+      { id: 'flashlight', label: 'Tac Flashlight', laser: false, flashlight: true, hipMult: 0.90 },
       { id: 'none', label: 'None', laser: false, flashlight: false, hipMult: 1.0 }
     ]
   },
   m4: {
     optic: [
-      { id: 'irons', label: 'Ghost-Ring', adsFov: 62 },
-      { id: 'rmr', label: 'RMR Reflex', adsFov: 56 }
+      { id: 'clean', label: 'Ghost-Ring', adsFov: 62 },
+      { id: 'reddot', label: 'Aimpoint T2', adsFov: 56 },
+      { id: 'eotech', label: 'EOTech EXPS3', adsFov: 54 }
     ],
     underbarrel: [
-      { id: 'none', label: 'No Grip', recoilMult: 1.0, adsSpeed: 1.0 },
+      { id: 'none', label: 'Ribbed Pump', recoilMult: 1.0, adsSpeed: 1.0 },
       { id: 'vert', label: 'Vertical Grip', recoilMult: 0.78, adsSpeed: 1.05 }
     ],
     rail: [
-      { id: 'flashlight', label: 'Flashlight', laser: false, flashlight: true, hipMult: 0.90 },
-      { id: 'laser', label: 'Laser Sight', laser: true, flashlight: false, hipMult: 0.65 },
+      { id: 'flashlight', label: 'Tac Flashlight', laser: false, flashlight: true, hipMult: 0.90 },
+      { id: 'laser', label: 'PEQ-15 Laser', laser: true, flashlight: false, hipMult: 0.65 },
       { id: 'none', label: 'None', laser: false, flashlight: false, hipMult: 1.0 }
     ]
   },
@@ -56,8 +94,8 @@ export const ATTACHMENT_OPTIONS = {
       { id: '4x', label: '4x Mid-Range', adsFov: 34 }
     ],
     underbarrel: [
-      { id: 'bipod', label: 'Bipod Deployed', recoilMult: 0.80, adsSpeed: 1.0 },
-      { id: 'none', label: 'Bipod Removed', recoilMult: 1.0, adsSpeed: 1.15 }
+      { id: 'bipod', label: 'Bipod Deployed', recoilMult: 0.78, adsSpeed: 1.0 },
+      { id: 'none', label: 'Bipod Removed', recoilMult: 1.0, adsSpeed: 1.18 }
     ],
     rail: [
       { id: 'none', label: 'None', laser: false, flashlight: false, hipMult: 1.0 },
@@ -67,7 +105,21 @@ export const ATTACHMENT_OPTIONS = {
   glock19: {
     optic: [
       { id: 'rmr', label: 'Trijicon RMR', adsFov: 64 },
-      { id: 'irons', label: 'Iron Sights', adsFov: 66 }
+      { id: 'clean', label: 'Iron Sights', adsFov: 66 }
+    ],
+    underbarrel: [
+      { id: 'none', label: 'Polymer Frame', recoilMult: 1.0, adsSpeed: 1.0 }
+    ],
+    rail: [
+      { id: 'laser', label: 'Underbarrel Laser', laser: true, flashlight: false, hipMult: 0.55 },
+      { id: 'flashlight', label: 'Tac Light', laser: false, flashlight: true, hipMult: 0.90 },
+      { id: 'none', label: 'None', laser: false, flashlight: false, hipMult: 1.0 }
+    ]
+  },
+  usps: {
+    optic: [
+      { id: 'clean', label: 'Suppressor Irons', adsFov: 64 },
+      { id: 'reddot', label: 'Micro Red-Dot', adsFov: 58 }
     ],
     underbarrel: [
       { id: 'none', label: 'Standard Frame', recoilMult: 1.0, adsSpeed: 1.0 }
@@ -80,8 +132,9 @@ export const ATTACHMENT_OPTIONS = {
   },
   deagle: {
     optic: [
-      { id: 'irons', label: 'Match Irons', adsFov: 64 },
-      { id: 'rmr', label: 'RMR Reflex', adsFov: 58 }
+      { id: 'clean', label: 'Match Irons', adsFov: 64 },
+      { id: 'eotech', label: 'EOTech Holo', adsFov: 56 },
+      { id: 'acog', label: '2.5x Pistol Scope', adsFov: 40 }
     ],
     underbarrel: [
       { id: 'none', label: 'Heavy Frame', recoilMult: 1.0, adsSpeed: 1.0 }
@@ -102,7 +155,7 @@ export const WEAPON_CONFIGS = {
     modelPath: 'assets/models/scar_h.glb',
     automatic: true,
     rpm: 625,
-    damage: 40,
+    damage: 42,
     pellets: 1,
     pelletSpread: 0,
     magSize: 20,
@@ -118,9 +171,40 @@ export const WEAPON_CONFIGS = {
     ejectLocal: new THREE.Vector3(0.022, 0.024, -0.14),
     holoPos: new THREE.Vector3(0, 0.079, -0.145),
     mounts: {
-      optic: new THREE.Vector3(0, 0.079, -0.145),
+      optic: new THREE.Vector3(0, 0.076, -0.145),
       grip: new THREE.Vector3(0, -0.025, -0.242),
       rail: new THREE.Vector3(0.026, 0.022, -0.245)
+    },
+    isScoped: false,
+    suppressed: false
+  },
+  ak47: {
+    id: 'ak47',
+    slot: 'primary',
+    name: 'AK-47M TACTICAL',
+    caliber: '7.62×39mm Soviet',
+    modelPath: 'assets/models/ak47.glb',
+    automatic: true,
+    rpm: 600,
+    damage: 44,
+    pellets: 1,
+    pelletSpread: 0,
+    magSize: 30,
+    reloadTime: 1.75,
+    boltCycleTime: 0,
+    hipPos: new THREE.Vector3(0.24, -0.21, -0.44),
+    adsPos: new THREE.Vector3(0.0, -0.068, -0.25),
+    adsFov: 56,
+    recoilPitch: 0.038,
+    recoilYaw: 0.015,
+    kickBack: 0.048,
+    muzzleLocal: new THREE.Vector3(0, 0.018, -0.56),
+    ejectLocal: new THREE.Vector3(0.020, 0.026, -0.14),
+    holoPos: null,
+    mounts: {
+      optic: new THREE.Vector3(0, 0.068, -0.115),
+      grip: new THREE.Vector3(0, -0.005, -0.30),
+      rail: new THREE.Vector3(0.024, 0.018, -0.32)
     },
     isScoped: false,
     suppressed: false
@@ -150,11 +234,42 @@ export const WEAPON_CONFIGS = {
     holoPos: new THREE.Vector3(0, 0.066, -0.115),
     mounts: {
       optic: new THREE.Vector3(0, 0.066, -0.115),
-      grip: new THREE.Vector3(0, -0.024, -0.295),
+      grip: new THREE.Vector3(0, -0.018, -0.295),
       rail: new THREE.Vector3(0.024, 0.016, -0.295)
     },
     isScoped: false,
     suppressed: true
+  },
+  p90: {
+    id: 'p90',
+    slot: 'primary',
+    name: 'FN P90 PDW',
+    caliber: '5.7×28mm SS190',
+    modelPath: 'assets/models/p90.glb',
+    automatic: true,
+    rpm: 900,
+    damage: 25,
+    pellets: 1,
+    pelletSpread: 0,
+    magSize: 50,
+    reloadTime: 1.70,
+    boltCycleTime: 0,
+    hipPos: new THREE.Vector3(0.22, -0.21, -0.38),
+    adsPos: new THREE.Vector3(0.0, -0.084, -0.22),
+    adsFov: 58,
+    recoilPitch: 0.015,
+    recoilYaw: 0.007,
+    kickBack: 0.022,
+    muzzleLocal: new THREE.Vector3(0, 0.016, -0.26),
+    ejectLocal: new THREE.Vector3(0, -0.06, -0.08),
+    holoPos: null,
+    mounts: {
+      optic: new THREE.Vector3(0, 0.084, -0.145),
+      grip: new THREE.Vector3(0, -0.04, -0.08),
+      rail: new THREE.Vector3(0.024, 0.042, -0.16)
+    },
+    isScoped: false,
+    suppressed: false
   },
   m4: {
     id: 'm4',
@@ -180,8 +295,8 @@ export const WEAPON_CONFIGS = {
     ejectLocal: new THREE.Vector3(0.022, 0.022, -0.12),
     holoPos: null,
     mounts: {
-      optic: new THREE.Vector3(0, 0.052, -0.11),
-      grip: new THREE.Vector3(0, -0.025, -0.295),
+      optic: new THREE.Vector3(0, 0.064, -0.11),
+      grip: new THREE.Vector3(0, -0.018, -0.295),
       rail: new THREE.Vector3(0.022, 0.012, -0.34)
     },
     isScoped: false,
@@ -212,7 +327,7 @@ export const WEAPON_CONFIGS = {
     holoPos: null,
     mounts: {
       optic: new THREE.Vector3(0, 0.082, -0.10),
-      grip: new THREE.Vector3(0, -0.03, -0.35),
+      grip: new THREE.Vector3(0, -0.03, -0.46),
       rail: new THREE.Vector3(0.024, 0.005, -0.45)
     },
     isScoped: true,
@@ -243,11 +358,42 @@ export const WEAPON_CONFIGS = {
     holoPos: new THREE.Vector3(0, 0.047, -0.036),
     mounts: {
       optic: new THREE.Vector3(0, 0.047, -0.036),
-      grip: new THREE.Vector3(0, -0.01, -0.12),
+      grip: new THREE.Vector3(0, -0.02, -0.02),
       rail: new THREE.Vector3(0, -0.002, -0.135)
     },
     isScoped: false,
     suppressed: false
+  },
+  usps: {
+    id: 'usps',
+    slot: 'secondary',
+    name: 'HK USP-S',
+    caliber: '.45 ACP Subsonic',
+    modelPath: 'assets/models/usps.glb',
+    automatic: false,
+    rpm: 380,
+    damage: 38,
+    pellets: 1,
+    pelletSpread: 0,
+    magSize: 12,
+    reloadTime: 1.25,
+    boltCycleTime: 0,
+    hipPos: new THREE.Vector3(0.20, -0.19, -0.38),
+    adsPos: new THREE.Vector3(0.0, -0.041, -0.24),
+    adsFov: 64,
+    recoilPitch: 0.022,
+    recoilYaw: 0.008,
+    kickBack: 0.030,
+    muzzleLocal: new THREE.Vector3(0, 0.024, -0.33),
+    ejectLocal: new THREE.Vector3(0.016, 0.030, -0.095),
+    holoPos: null,
+    mounts: {
+      optic: new THREE.Vector3(0, 0.058, -0.06),
+      grip: new THREE.Vector3(0, -0.02, -0.02),
+      rail: new THREE.Vector3(0, -0.002, -0.135)
+    },
+    isScoped: false,
+    suppressed: true
   },
   deagle: {
     id: 'deagle',
@@ -257,7 +403,7 @@ export const WEAPON_CONFIGS = {
     modelPath: 'assets/models/deagle.glb',
     automatic: false,
     rpm: 210,
-    damage: 68,
+    damage: 70,
     pellets: 1,
     pelletSpread: 0,
     magSize: 7,
@@ -273,8 +419,8 @@ export const WEAPON_CONFIGS = {
     ejectLocal: new THREE.Vector3(0.018, 0.032, -0.075),
     holoPos: null,
     mounts: {
-      optic: new THREE.Vector3(0, 0.054, -0.11),
-      grip: new THREE.Vector3(0, -0.01, -0.14),
+      optic: new THREE.Vector3(0, 0.068, -0.115),
+      grip: new THREE.Vector3(0, -0.02, -0.02),
       rail: new THREE.Vector3(0, -0.004, -0.155)
     },
     isScoped: false,
@@ -292,7 +438,6 @@ export class WeaponManager {
 
     // Weapon-mounted tactical flashlight
     this.flashlight = new THREE.SpotLight(0xfff4e0, 0, 42, Math.PI / 5.5, 0.45, 1.4);
-    this.flashlight.position.set(0, 0, 0);
     this.flashlightTarget = new THREE.Object3D();
     this.flashlightTarget.position.set(0, 0, -10);
     this.camera.add(this.flashlight);
@@ -300,10 +445,18 @@ export class WeaponManager {
     this.flashlight.target = this.flashlightTarget;
 
     this.weapons = {};
+    this.opticTemplates = {};
     this.primaryId = 'scar';
     this.secondaryId = 'glock19';
     this.activeId = 'scar';
     this.adsFactor = 0;
+
+    // Inspect / CS2 Gunsmith state
+    this.inspectMode = false;
+    this.inspectWepId = 'scar';
+    this.inspectYaw = -0.65;
+    this.inspectPitch = 0.14;
+    this.inspectZoom = 1.0;
 
     // Default attachments per weapon
     this.attachments = {};
@@ -315,7 +468,6 @@ export class WeaponManager {
       };
     }
 
-    // Animation state
     this.fireTimer = 0;
     this.boltAnim = 0;
     this.boltCycling = 0;
@@ -327,33 +479,29 @@ export class WeaponManager {
     this.swayTime = 0;
   }
 
-  _buildAttachmentModules(cfg) {
+  _buildExtraModules(cfg) {
     const darkMetal = new THREE.MeshStandardMaterial({ color: 0x1b1e23, metalness: 0.85, roughness: 0.30 });
     const polymer = new THREE.MeshStandardMaterial({ color: 0x141619, roughness: 0.72 });
-    const lensMat = new THREE.MeshBasicMaterial({ color: 0x2a9d8f, transparent: true, opacity: 0.35 });
     const redMat = new THREE.MeshBasicMaterial({ color: 0xff3b30 });
 
-    // 1. Custom 2.5x ACOG / Tactical Scope
-    const acog = new THREE.Group();
-    const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.017, 0.019, 0.11, 16), darkMetal);
-    tube.rotation.x = Math.PI / 2;
-    const mount = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.022, 0.06), darkMetal);
-    mount.position.y = -0.018;
-    const lens = new THREE.Mesh(new THREE.CircleGeometry(0.014, 16), lensMat);
-    lens.position.z = 0.056;
-    acog.add(tube, mount, lens);
+    // Cloned Sculta optics
+    const eotech = this.opticTemplates.eotech.clone();
+    eotech.position.copy(cfg.mounts.optic);
+    eotech.visible = false;
+
+    const acog = this.opticTemplates.acog.clone();
     acog.position.copy(cfg.mounts.optic);
     acog.visible = false;
 
-    // 2. Custom RMR Reflex Sight (for M4 / Deagle)
-    const rmr = new THREE.Group();
-    const rHood = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.018, 0.032), darkMetal);
-    const rDot = new THREE.Mesh(new THREE.SphereGeometry(0.0012, 8, 8), redMat);
-    rmr.add(rHood, rDot);
-    rmr.position.copy(cfg.mounts.optic);
-    rmr.visible = false;
+    const reddot = this.opticTemplates.reddot.clone();
+    reddot.position.copy(cfg.mounts.optic);
+    reddot.visible = false;
 
-    // 3. Custom Vertical / Angled Grip
+    const scope = this.opticTemplates.scope.clone();
+    scope.position.copy(cfg.mounts.optic);
+    scope.visible = false;
+
+    // Custom Grip
     const customGrip = new THREE.Group();
     const gShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.013, 0.085, 14), polymer);
     gShaft.position.y = -0.042;
@@ -361,7 +509,7 @@ export class WeaponManager {
     customGrip.position.copy(cfg.mounts.grip);
     customGrip.visible = false;
 
-    // 4. Side/Underbarrel Laser Module
+    // Laser Module
     const laserMod = new THREE.Group();
     const lBox = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.018, 0.055), darkMetal);
     const lEmit = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.01, 10), redMat);
@@ -371,7 +519,7 @@ export class WeaponManager {
     laserMod.position.copy(cfg.mounts.rail);
     laserMod.visible = false;
 
-    // 5. Tactical Flashlight Module
+    // Tactical Flashlight Module
     const flashMod = new THREE.Group();
     const fBody = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.013, 0.065, 14), darkMetal);
     fBody.rotation.x = Math.PI / 2;
@@ -382,10 +530,21 @@ export class WeaponManager {
     flashMod.position.copy(cfg.mounts.rail);
     flashMod.visible = false;
 
-    return { acog, rmr, customGrip, laserMod, flashMod };
+    return { eotech, acog, reddot, scope, customGrip, laserMod, flashMod };
   }
 
   async loadAll() {
+    const [eoG, acG, rdG, scG] = await Promise.all([
+      this.loader.loadAsync('assets/models/optic_eotech.glb'),
+      this.loader.loadAsync('assets/models/optic_acog.glb'),
+      this.loader.loadAsync('assets/models/optic_reddot.glb'),
+      this.loader.loadAsync('assets/models/optic_scope.glb')
+    ]);
+    this.opticTemplates.eotech = eoG.scene;
+    this.opticTemplates.acog = acG.scene;
+    this.opticTemplates.reddot = rdG.scene;
+    this.opticTemplates.scope = scG.scene;
+
     const entries = Object.entries(WEAPON_CONFIGS);
     await Promise.all(entries.map(async ([id, cfg]) => {
       const gltf = await this.loader.loadAsync(cfg.modelPath);
@@ -418,9 +577,7 @@ export class WeaponManager {
 
       const rest = {};
       for (const [k, obj] of Object.entries(parts)) {
-        if (obj) {
-          rest[k] = { pos: obj.position.clone(), rot: obj.rotation.clone() };
-        }
+        if (obj) rest[k] = { pos: obj.position.clone(), rot: obj.rotation.clone() };
       }
 
       let holoDot = null;
@@ -433,7 +590,7 @@ export class WeaponManager {
         root.add(holoDot);
       }
 
-      const modules = this._buildAttachmentModules(cfg);
+      const modules = this._buildExtraModules(cfg);
       Object.values(modules).forEach((m) => root.add(m));
 
       root.visible = id === this.activeId;
@@ -442,6 +599,28 @@ export class WeaponManager {
       this.weapons[id] = { cfg, root, parts, rest, holoDot, modules, ammo: cfg.magSize };
       this.applyAttachments(id);
     }));
+  }
+
+  setInspectMode(enabled, wepId = null) {
+    this.inspectMode = enabled;
+    if (wepId) this.inspectWepId = wepId;
+    for (const [id, w] of Object.entries(this.weapons)) {
+      w.root.visible = enabled ? (id === this.inspectWepId) : (id === this.activeId);
+    }
+  }
+
+  getInspectMountScreenPos(slotName, camera) {
+    const w = this.weapons[this.inspectWepId];
+    if (!w) return null;
+    const localPos = w.cfg.mounts[slotName];
+    if (!localPos) return null;
+    this.holder.updateMatrixWorld(true);
+    const worldPos = localPos.clone().applyMatrix4(w.root.matrixWorld);
+    const ndc = worldPos.project(camera);
+    return {
+      x: (ndc.x * 0.5 + 0.5) * window.innerWidth,
+      y: (-ndc.y * 0.5 + 0.5) * window.innerHeight
+    };
   }
 
   setAttachment(wepId, slot, optId) {
@@ -457,28 +636,37 @@ export class WeaponManager {
     const p = w.parts;
     const m = w.modules;
 
-    // Reset custom modules
+    m.eotech.visible = false;
     m.acog.visible = false;
-    m.rmr.visible = false;
+    m.reddot.visible = false;
+    m.scope.visible = false;
     m.customGrip.visible = false;
     m.laserMod.visible = false;
     m.flashMod.visible = false;
 
     // Optic visibility
     if (wepId === 'scar' || wepId === 'mp5sd') {
-      const showBuiltIn = sel.optic === 'holo' || sel.optic === 'micro';
-      if (p.optic_hood) p.optic_hood.visible = showBuiltIn;
-      if (p.optic_glass) p.optic_glass.visible = showBuiltIn;
-      if (p.optic_mount) p.optic_mount.visible = showBuiltIn;
-      if (w.holoDot) w.holoDot.visible = showBuiltIn;
-      m.acog.visible = sel.optic === 'acog';
+      const builtIn = (wepId === 'scar' && sel.optic === 'eotech') || (wepId === 'mp5sd' && sel.optic === 'reddot');
+      if (p.optic_hood) p.optic_hood.visible = builtIn;
+      if (p.optic_glass) p.optic_glass.visible = builtIn;
+      if (p.optic_mount) p.optic_mount.visible = builtIn;
+      if (w.holoDot) w.holoDot.visible = builtIn;
+      if (!builtIn) {
+        if (sel.optic === 'eotech') m.eotech.visible = true;
+        if (sel.optic === 'acog') m.acog.visible = true;
+        if (sel.optic === 'reddot') m.reddot.visible = true;
+        if (sel.optic === 'scope') m.scope.visible = true;
+      }
     } else if (wepId === 'glock19') {
       const showRmr = sel.optic === 'rmr';
       if (p.rmr_hood) p.rmr_hood.visible = showRmr;
       if (p.rmr_glass) p.rmr_glass.visible = showRmr;
       if (w.holoDot) w.holoDot.visible = showRmr;
-    } else if (wepId === 'm4' || wepId === 'deagle') {
-      m.rmr.visible = sel.optic === 'rmr';
+    } else if (wepId !== 'awp') {
+      if (sel.optic === 'eotech') m.eotech.visible = true;
+      if (sel.optic === 'acog') m.acog.visible = true;
+      if (sel.optic === 'reddot') m.reddot.visible = true;
+      if (sel.optic === 'scope') m.scope.visible = true;
     }
 
     // Underbarrel visibility
@@ -492,6 +680,7 @@ export class WeaponManager {
       if (p.bipod_springs) p.bipod_springs.visible = showBipod;
     } else {
       m.customGrip.visible = sel.underbarrel !== 'none';
+      m.customGrip.rotation.x = sel.underbarrel === 'angled' ? 0.45 : 0;
     }
 
     // Rail visibility
@@ -499,22 +688,37 @@ export class WeaponManager {
     m.flashMod.visible = sel.rail === 'flashlight';
   }
 
-  getActiveStats() {
-    const w = this.active;
-    if (!w) return { adsFov: 60, recoilMult: 1, adsSpeed: 1, hipMult: 1, laser: false, flashlight: false };
-    const opts = ATTACHMENT_OPTIONS[w.cfg.id];
-    const sel = this.attachments[w.cfg.id];
+  getStatsFor(wepId) {
+    const w = this.weapons[wepId];
+    if (!w) return { damage: 40, rpm: 600, control: 70, mobility: 75, adsFov: 60, recoilMult: 1, adsSpeed: 1, hipMult: 1, laser: false, flashlight: false };
+    const opts = ATTACHMENT_OPTIONS[wepId];
+    const sel = this.attachments[wepId];
     const optic = opts.optic.find((o) => o.id === sel.optic) || opts.optic[0];
     const under = opts.underbarrel.find((o) => o.id === sel.underbarrel) || opts.underbarrel[0];
     const rail = opts.rail.find((o) => o.id === sel.rail) || opts.rail[0];
+
+    const recoilMult = under.recoilMult ?? 1.0;
+    const adsSpeed = under.adsSpeed ?? 1.0;
+    const hipMult = rail.hipMult ?? 1.0;
+    const rawDmg = w.cfg.damage * (w.cfg.pellets || 1);
+
     return {
+      damage: Math.min(100, Math.round((rawDmg / 140) * 100)),
+      fireRate: Math.min(100, Math.round((w.cfg.rpm / 900) * 100)),
+      control: Math.min(100, Math.round((1 - (w.cfg.recoilPitch * recoilMult) / 0.16) * 100)),
+      mobility: Math.min(100, Math.round((w.cfg.slot === 'secondary' ? 88 : 66) * adsSpeed)),
+      accuracy: Math.min(100, Math.round((1 - (w.cfg.pelletSpread + 0.01) * hipMult / 0.08) * 100)),
       adsFov: optic.adsFov ?? w.cfg.adsFov,
-      recoilMult: under.recoilMult ?? 1.0,
-      adsSpeed: under.adsSpeed ?? 1.0,
-      hipMult: rail.hipMult ?? 1.0,
+      recoilMult,
+      adsSpeed,
+      hipMult,
       laser: !!rail.laser,
       flashlight: !!rail.flashlight
     };
+  }
+
+  getActiveStats() {
+    return this.getStatsFor(this.activeId);
   }
 
   get active() {
@@ -530,7 +734,7 @@ export class WeaponManager {
 
   switchTo(id) {
     if (!this.weapons[id]) return;
-    if (this.weapons[this.activeId]) {
+    if (this.weapons[this.activeId] && !this.inspectMode) {
       this.weapons[this.activeId].root.visible = false;
     }
     this.isReloading = false;
@@ -538,7 +742,9 @@ export class WeaponManager {
     this.boltCycling = 0;
     this.drawAnim = 1.0;
     this.activeId = id;
-    this.weapons[id].root.visible = true;
+    if (!this.inspectMode) {
+      this.weapons[id].root.visible = true;
+    }
     this._resetParts(this.weapons[id]);
   }
 
@@ -590,6 +796,16 @@ export class WeaponManager {
   }
 
   update(dt, aiming, playerSpeed, stance, leanAmount = 0, wallTuck = 0) {
+    if (this.inspectMode) {
+      const iw = this.weapons[this.inspectWepId];
+      if (!iw) return;
+      this.flashlight.intensity = 0;
+      const dist = iw.cfg.slot === 'secondary' ? 0.36 : 0.62;
+      this.holder.position.set(0.02, -0.02, -dist * this.inspectZoom);
+      this.holder.rotation.set(this.inspectPitch, this.inspectYaw, 0, 'YXZ');
+      return;
+    }
+
     const w = this.active;
     if (!w) return;
 

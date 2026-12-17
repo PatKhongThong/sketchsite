@@ -14,7 +14,11 @@ import { SoundEngine } from './audio.js';
 
 const container = document.getElementById('game-container');
 const menuOverlay = document.getElementById('menu-overlay');
+const calloutSvg = document.getElementById('callout-svg');
 const btnPlay = document.getElementById('btn-play');
+const btnSettings = document.getElementById('btn-settings');
+const btnCloseSettings = document.getElementById('btn-close-settings');
+const settingsDrawer = document.getElementById('settings-drawer');
 const loadStatus = document.getElementById('load-status');
 const scopeOverlay = document.getElementById('scope-overlay');
 const damageVignette = document.getElementById('damage-vignette');
@@ -24,11 +28,25 @@ const hitmarker = document.getElementById('hitmarker');
 const primaryBtns = document.querySelectorAll('#primary-btns .loadout-btn');
 const secondaryBtns = document.querySelectorAll('#secondary-btns .loadout-btn');
 const gunsmithWepName = document.getElementById('gunsmith-wep-name');
-const tabPrimary = document.getElementById('tab-primary');
-const tabSecondary = document.getElementById('tab-secondary');
+const gunsmithWepCal = document.getElementById('gunsmith-wep-cal');
 const attOpticBtns = document.getElementById('att-optic-btns');
 const attUnderBtns = document.getElementById('att-under-btns');
 const attRailBtns = document.getElementById('att-rail-btns');
+
+const cardOptic = document.getElementById('card-optic');
+const cardUnder = document.getElementById('card-under');
+const cardRail = document.getElementById('card-rail');
+
+const statDamage = document.getElementById('stat-damage');
+const statFireRate = document.getElementById('stat-firerate');
+const statControl = document.getElementById('stat-control');
+const statMobility = document.getElementById('stat-mobility');
+const statAccuracy = document.getElementById('stat-accuracy');
+const valStatDamage = document.getElementById('val-stat-damage');
+const valStatFireRate = document.getElementById('val-stat-firerate');
+const valStatControl = document.getElementById('val-stat-control');
+const valStatMobility = document.getElementById('val-stat-mobility');
+const valStatAccuracy = document.getElementById('val-stat-accuracy');
 
 const setSens = document.getElementById('set-sens');
 const numSens = document.getElementById('num-sens');
@@ -50,7 +68,6 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.08;
 container.appendChild(renderer.domElement);
 
-// Scene & Camera
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x111822);
 scene.fog = new THREE.FogExp2(0x111822, 0.014);
@@ -73,7 +90,7 @@ composer.addPass(bloomPass);
 composer.addPass(new OutputPass());
 
 // Clean Tactical Killhouse Lighting
-scene.add(new THREE.HemisphereLight(0xb8cde8, 0x222730, 0.75));
+scene.add(new THREE.HemisphereLight(0xb8cde8, 0x222730, 0.78));
 
 const sunLight = new THREE.DirectionalLight(0xfff4e6, 2.5);
 sunLight.position.set(20, 30, 18);
@@ -94,7 +111,6 @@ for (const lz of [8, -6, -20, -34]) {
   scene.add(pl);
 }
 
-// Procedural Tiled Concrete Floor with Tactical Breach Markings
 function createFloorTexture() {
   const canvas = document.createElement('canvas');
   canvas.width = 512;
@@ -103,14 +119,12 @@ function createFloorTexture() {
   ctx.fillStyle = '#242b35';
   ctx.fillRect(0, 0, 512, 512);
 
-  // Subtle concrete noise
   for (let i = 0; i < 4000; i++) {
     const v = 32 + Math.floor(Math.random() * 18);
     ctx.fillStyle = `rgb(${v},${v + 4},${v + 10})`;
     ctx.fillRect(Math.random() * 512, Math.random() * 512, 3, 3);
   }
 
-  // Expansion joint lines
   ctx.strokeStyle = '#171c24';
   ctx.lineWidth = 4;
   ctx.strokeRect(0, 0, 512, 512);
@@ -119,7 +133,6 @@ function createFloorTexture() {
   ctx.moveTo(0, 256); ctx.lineTo(512, 256);
   ctx.stroke();
 
-  // Tactical hazard stripe edge
   ctx.fillStyle = 'rgba(255, 180, 45, 0.22)';
   ctx.fillRect(0, 0, 512, 10);
 
@@ -143,7 +156,6 @@ floor.rotation.x = -Math.PI / 2;
 floor.receiveShadow = true;
 scene.add(floor);
 
-// 3D Tactical Weapon Laser Beam
 const laserGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
 const laserLine = new THREE.Line(
   laserGeo,
@@ -204,6 +216,9 @@ applySettings();
 numSens.addEventListener('input', () => applySettings(true));
 numSens.addEventListener('change', () => applySettings(true));
 
+btnSettings.addEventListener('click', () => settingsDrawer.classList.toggle('hidden'));
+btnCloseSettings.addEventListener('click', () => settingsDrawer.classList.add('hidden'));
+
 let mouseDown = false;
 let rightMouseDown = false;
 let playerHp = 100;
@@ -217,7 +232,38 @@ let wallTuckSmooth = 0;
 let ready = false;
 let selectedPrimary = 'scar';
 let selectedSecondary = 'glock19';
-let editingSlot = 'primary';
+let editingWep = 'scar';
+
+// 3D Inspect Orbit Controls
+let draggingInspect = false;
+let lastPointerX = 0;
+let lastPointerY = 0;
+
+menuOverlay.addEventListener('mousedown', (e) => {
+  if (e.target !== menuOverlay) return;
+  draggingInspect = true;
+  lastPointerX = e.clientX;
+  lastPointerY = e.clientY;
+});
+
+window.addEventListener('mousemove', (e) => {
+  if (!draggingInspect || !weapons.inspectMode) return;
+  const dx = e.clientX - lastPointerX;
+  const dy = e.clientY - lastPointerY;
+  lastPointerX = e.clientX;
+  lastPointerY = e.clientY;
+  weapons.inspectYaw += dx * 0.008;
+  weapons.inspectPitch = THREE.MathUtils.clamp(weapons.inspectPitch + dy * 0.006, -0.8, 0.8);
+});
+
+window.addEventListener('mouseup', () => {
+  draggingInspect = false;
+});
+
+menuOverlay.addEventListener('wheel', (e) => {
+  if (!weapons.inspectMode) return;
+  weapons.inspectZoom = THREE.MathUtils.clamp(weapons.inspectZoom + e.deltaY * 0.0008, 0.55, 1.65);
+}, { passive: true });
 
 function renderAttachmentRow(container, wepId, slotName, options) {
   container.innerHTML = '';
@@ -235,27 +281,40 @@ function renderAttachmentRow(container, wepId, slotName, options) {
   }
 }
 
-function renderGunsmith() {
-  const wepId = editingSlot === 'primary' ? selectedPrimary : selectedSecondary;
-  const cfg = WEAPON_CONFIGS[wepId];
-  const opts = ATTACHMENT_OPTIONS[wepId];
-  gunsmithWepName.textContent = cfg.name;
-  tabPrimary.classList.toggle('active', editingSlot === 'primary');
-  tabSecondary.classList.toggle('active', editingSlot === 'secondary');
-  renderAttachmentRow(attOpticBtns, wepId, 'optic', opts.optic);
-  renderAttachmentRow(attUnderBtns, wepId, 'underbarrel', opts.underbarrel);
-  renderAttachmentRow(attRailBtns, wepId, 'rail', opts.rail);
+function updateStatsPanel(wepId) {
+  const s = weapons.getStatsFor(wepId);
+  statDamage.style.width = `${s.damage}%`;
+  statFireRate.style.width = `${s.fireRate}%`;
+  statControl.style.width = `${s.control}%`;
+  statMobility.style.width = `${s.mobility}%`;
+  statAccuracy.style.width = `${s.accuracy}%`;
+  valStatDamage.textContent = s.damage;
+  valStatFireRate.textContent = s.fireRate;
+  valStatControl.textContent = s.control;
+  valStatMobility.textContent = s.mobility;
+  valStatAccuracy.textContent = s.accuracy;
 }
 
-tabPrimary.addEventListener('click', () => { editingSlot = 'primary'; renderGunsmith(); });
-tabSecondary.addEventListener('click', () => { editingSlot = 'secondary'; renderGunsmith(); });
+function renderGunsmith() {
+  const cfg = WEAPON_CONFIGS[editingWep];
+  const opts = ATTACHMENT_OPTIONS[editingWep];
+  gunsmithWepName.textContent = cfg.name;
+  gunsmithWepCal.textContent = cfg.caliber;
+  renderAttachmentRow(attOpticBtns, editingWep, 'optic', opts.optic);
+  renderAttachmentRow(attUnderBtns, editingWep, 'underbarrel', opts.underbarrel);
+  renderAttachmentRow(attRailBtns, editingWep, 'rail', opts.rail);
+  updateStatsPanel(editingWep);
+  if (ready) {
+    weapons.setInspectMode(true, editingWep);
+  }
+}
 
 primaryBtns.forEach((btn) => {
   btn.addEventListener('click', () => {
     primaryBtns.forEach((b) => b.classList.remove('active'));
     btn.classList.add('active');
     selectedPrimary = btn.dataset.wep;
-    editingSlot = 'primary';
+    editingWep = selectedPrimary;
     if (ready) weapons.setLoadout(selectedPrimary, selectedSecondary);
     renderGunsmith();
   });
@@ -266,13 +325,43 @@ secondaryBtns.forEach((btn) => {
     secondaryBtns.forEach((b) => b.classList.remove('active'));
     btn.classList.add('active');
     selectedSecondary = btn.dataset.wep;
-    editingSlot = 'secondary';
+    editingWep = selectedSecondary;
     if (ready) weapons.setLoadout(selectedPrimary, selectedSecondary);
     renderGunsmith();
   });
 });
 
 renderGunsmith();
+
+function updateCalloutLines() {
+  if (!weapons.inspectMode || !ready) {
+    calloutSvg.innerHTML = '';
+    return;
+  }
+
+  const pairs = [
+    { slot: 'optic', card: cardOptic, anchorSide: 'right' },
+    { slot: 'grip', card: cardUnder, anchorSide: 'right' },
+    { slot: 'rail', card: cardRail, anchorSide: 'left' }
+  ];
+
+  let svgHtml = '';
+  for (const p of pairs) {
+    const pt = weapons.getInspectMountScreenPos(p.slot, camera);
+    if (!pt) continue;
+    const rect = p.card.getBoundingClientRect();
+    const startX = p.anchorSide === 'right' ? rect.right : rect.left;
+    const startY = rect.top + rect.height * 0.5;
+    const elbowX = p.anchorSide === 'right' ? startX + 32 : startX - 32;
+
+    svgHtml += `
+      <polyline points="${startX},${startY} ${elbowX},${startY} ${pt.x.toFixed(1)},${pt.y.toFixed(1)}"
+        fill="none" stroke="rgba(255, 70, 85, 0.85)" stroke-width="1.5" stroke-dasharray="4 3" />
+      <circle cx="${pt.x.toFixed(1)}" cy="${pt.y.toFixed(1)}" r="4.5" fill="#ff4655" stroke="#ece8e1" stroke-width="1.5" />
+    `;
+  }
+  calloutSvg.innerHTML = svgHtml;
+}
 
 function placeScultaProp(template, x, z, rotY = 0, scale = 1, addCollider = true) {
   const obj = template.clone();
@@ -349,9 +438,11 @@ async function buildArenaAndLoad() {
 
   await Promise.all([weapons.loadAll(), enemies.loadAssets()]);
   weapons.setLoadout(selectedPrimary, selectedSecondary);
+  weapons.setInspectMode(true, editingWep);
   enemies.spawnWave(1);
   ready = true;
-  loadStatus.textContent = 'READY // ALL SCULTA ASSETS LOADED';
+  loadStatus.textContent = 'READY // 9 SCULTA WEAPONS & OPTICS LOADED';
+  renderGunsmith();
 }
 
 buildArenaAndLoad().catch((err) => {
@@ -361,12 +452,16 @@ buildArenaAndLoad().catch((err) => {
 
 btnPlay.addEventListener('click', () => {
   if (!ready) return;
+  settingsDrawer.classList.add('hidden');
   renderer.domElement.requestPointerLock();
 });
 
 document.addEventListener('pointerlockchange', () => {
   const locked = document.pointerLockElement === renderer.domElement;
   menuOverlay.classList.toggle('hidden', locked);
+  if (ready) {
+    weapons.setInspectMode(!locked, editingWep);
+  }
   if (!locked) {
     mouseDown = false;
     rightMouseDown = false;
@@ -548,85 +643,93 @@ function animate() {
   const dt = Math.min(0.05, clock.getDelta());
 
   if (ready) {
-    if (mouseDown && weapons.active && weapons.active.cfg.automatic) {
-      tryFire();
-    }
-
-    const wCfg = weapons.active.cfg;
-    const stats = weapons.getActiveStats();
-    const targetFov = THREE.MathUtils.lerp(player.baseFov, stats.adsFov, weapons.adsFactor);
-
-    player.update(dt, weapons.adsFactor, targetFov);
-
-    // Wall-proximity weapon tuck check
-    _fwd.set(0, 0, -1).applyQuaternion(camera.quaternion);
-    tuckRay.set(camera.position, _fwd);
-    tuckRay.far = 0.85;
-    const wallHits = tuckRay.intersectObjects(envHitMeshes, false);
-    const targetTuck = wallHits.length > 0 ? THREE.MathUtils.clamp((0.85 - wallHits[0].distance) / 0.5, 0, 1) : 0;
-    wallTuckSmooth = THREE.MathUtils.lerp(wallTuckSmooth, targetTuck, 1 - Math.exp(-16 * dt));
-
-    weapons.update(dt, rightMouseDown, player.speed, player.stance, player.leanAmount, wallTuckSmooth);
-    enemies.update(dt, player.position, envHitMeshes, handleEnemyFire);
-    vfx.update(dt);
-
-    // Update 3D Tactical Laser Sight (only if attached!)
-    const showLaser = stats.laser && !wCfg.isScoped && !weapons.isReloading && player.stance !== 'SPRINT' && wallTuckSmooth < 0.4;
-    laserLine.visible = showLaser;
-    if (showLaser) {
-      camera.updateMatrixWorld(true);
-      const laserStart = weapons.getWorldMuzzlePosition();
-      tuckRay.set(camera.position, _fwd);
-      tuckRay.far = 65;
-      const lHits = tuckRay.intersectObjects([...enemies.hitMeshes, ...envHitMeshes], false);
-      const laserEnd = lHits.length > 0 ? lHits[0].point : camera.position.clone().addScaledVector(_fwd, 65);
-      const posAttr = laserLine.geometry.attributes.position;
-      posAttr.setXYZ(0, laserStart.x, laserStart.y, laserStart.z);
-      posAttr.setXYZ(1, laserEnd.x, laserEnd.y, laserEnd.z);
-      posAttr.needsUpdate = true;
-      vfx.setLaserDot(laserEnd, lHits.length > 0);
-    } else {
+    if (weapons.inspectMode) {
+      player.update(dt, 0, 55);
+      weapons.update(dt, false, 0, 'STANDING', 0, 0);
+      laserLine.visible = false;
       vfx.setLaserDot(null, false);
-    }
-
-    for (let i = activeFlashbangs.length - 1; i >= 0; i--) {
-      const f = activeFlashbangs[i];
-      f.timer -= dt;
-      f.vel.y -= 18 * dt;
-      f.mesh.position.addScaledVector(f.vel, dt);
-      f.mesh.rotation.x += dt * 8;
-      f.mesh.rotation.z += dt * 6;
-      if (f.mesh.position.y <= 0.08) {
-        f.mesh.position.y = 0.08;
-        f.vel.y = Math.abs(f.vel.y) * 0.45;
-        f.vel.x *= 0.7;
-        f.vel.z *= 0.7;
+      crosshair.style.opacity = '0';
+      scopeOverlay.classList.add('hidden');
+      updateCalloutLines();
+    } else {
+      if (mouseDown && weapons.active && weapons.active.cfg.automatic) {
+        tryFire();
       }
-      if (f.timer <= 0) {
-        enemies.stunNear(f.mesh.position, 12, 3.2);
-        vfx.spawnMuzzleFlash(f.mesh.position.clone().add(new THREE.Vector3(0, 0.2, 0)));
-        vfx.spawnImpactSparks(f.mesh.position, new THREE.Vector3(0, 1, 0), false);
-        sound.playFlashbang();
-        scene.remove(f.mesh);
-        activeFlashbangs.splice(i, 1);
+
+      const wCfg = weapons.active.cfg;
+      const stats = weapons.getActiveStats();
+      const targetFov = THREE.MathUtils.lerp(player.baseFov, stats.adsFov, weapons.adsFactor);
+
+      player.update(dt, weapons.adsFactor, targetFov);
+
+      _fwd.set(0, 0, -1).applyQuaternion(camera.quaternion);
+      tuckRay.set(camera.position, _fwd);
+      tuckRay.far = 0.85;
+      const wallHits = tuckRay.intersectObjects(envHitMeshes, false);
+      const targetTuck = wallHits.length > 0 ? THREE.MathUtils.clamp((0.85 - wallHits[0].distance) / 0.5, 0, 1) : 0;
+      wallTuckSmooth = THREE.MathUtils.lerp(wallTuckSmooth, targetTuck, 1 - Math.exp(-16 * dt));
+
+      weapons.update(dt, rightMouseDown, player.speed, player.stance, player.leanAmount, wallTuckSmooth);
+      enemies.update(dt, player.position, envHitMeshes, handleEnemyFire);
+      vfx.update(dt);
+
+      const showLaser = stats.laser && !wCfg.isScoped && !weapons.isReloading && player.stance !== 'SPRINT' && wallTuckSmooth < 0.4;
+      laserLine.visible = showLaser;
+      if (showLaser) {
+        camera.updateMatrixWorld(true);
+        const laserStart = weapons.getWorldMuzzlePosition();
+        tuckRay.set(camera.position, _fwd);
+        tuckRay.far = 65;
+        const lHits = tuckRay.intersectObjects([...enemies.hitMeshes, ...envHitMeshes], false);
+        const laserEnd = lHits.length > 0 ? lHits[0].point : camera.position.clone().addScaledVector(_fwd, 65);
+        const posAttr = laserLine.geometry.attributes.position;
+        posAttr.setXYZ(0, laserStart.x, laserStart.y, laserStart.z);
+        posAttr.setXYZ(1, laserEnd.x, laserEnd.y, laserEnd.z);
+        posAttr.needsUpdate = true;
+        vfx.setLaserDot(laserEnd, lHits.length > 0);
+      } else {
+        vfx.setLaserDot(null, false);
       }
-    }
 
-    const scoped = wCfg.isScoped && weapons.adsFactor > 0.72;
-    scopeOverlay.classList.toggle('hidden', !scoped);
-    const hideCrosshair = scoped || (!wCfg.isScoped && weapons.adsFactor > 0.45);
-    crosshair.style.opacity = hideCrosshair ? '0' : String(1 - weapons.adsFactor * 0.85);
-    const spreadPx = 6 + player.speed * 1.4 + weapons.recoilOffsetZ * 120;
-    crosshair.style.setProperty('--spread', `${spreadPx.toFixed(1)}px`);
+      for (let i = activeFlashbangs.length - 1; i >= 0; i--) {
+        const f = activeFlashbangs[i];
+        f.timer -= dt;
+        f.vel.y -= 18 * dt;
+        f.mesh.position.addScaledVector(f.vel, dt);
+        f.mesh.rotation.x += dt * 8;
+        f.mesh.rotation.z += dt * 6;
+        if (f.mesh.position.y <= 0.08) {
+          f.mesh.position.y = 0.08;
+          f.vel.y = Math.abs(f.vel.y) * 0.45;
+          f.vel.x *= 0.7;
+          f.vel.z *= 0.7;
+        }
+        if (f.timer <= 0) {
+          enemies.stunNear(f.mesh.position, 12, 3.2);
+          vfx.spawnMuzzleFlash(f.mesh.position.clone().add(new THREE.Vector3(0, 0.2, 0)));
+          vfx.spawnImpactSparks(f.mesh.position, new THREE.Vector3(0, 1, 0), false);
+          sound.playFlashbang();
+          scene.remove(f.mesh);
+          activeFlashbangs.splice(i, 1);
+        }
+      }
 
-    if (hitmarkerTimer > 0) {
-      hitmarkerTimer -= dt;
-      if (hitmarkerTimer <= 0) hitmarker.classList.add('hidden');
-    }
+      const scoped = wCfg.isScoped && weapons.adsFactor > 0.72;
+      scopeOverlay.classList.toggle('hidden', !scoped);
+      const hideCrosshair = scoped || (!wCfg.isScoped && weapons.adsFactor > 0.45);
+      crosshair.style.opacity = hideCrosshair ? '0' : String(1 - weapons.adsFactor * 0.85);
+      const spreadPx = 6 + player.speed * 1.4 + weapons.recoilOffsetZ * 120;
+      crosshair.style.setProperty('--spread', `${spreadPx.toFixed(1)}px`);
 
-    if (damageFlash > 0) {
-      damageFlash = Math.max(0, damageFlash - dt);
-      damageVignette.style.opacity = String(damageFlash / 0.25);
+      if (hitmarkerTimer > 0) {
+        hitmarkerTimer -= dt;
+        if (hitmarkerTimer <= 0) hitmarker.classList.add('hidden');
+      }
+
+      if (damageFlash > 0) {
+        damageFlash = Math.max(0, damageFlash - dt);
+        damageVignette.style.opacity = String(damageFlash / 0.25);
+      }
     }
   }
 

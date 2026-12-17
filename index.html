@@ -61,89 +61,101 @@
     </div>
   </div>
 
-  <!-- Valorant-Themed Lobby, Gunsmith & Settings Overlay -->
+  <!-- CS2 / Valorant-Style Interactive 3D Gunsmith Lobby -->
   <div id="menu-overlay">
-    <div class="menu-card wide-card">
-      <div class="menu-header">
-        <div class="menu-tag">// TACTICAL CQB PROTOCOL</div>
-        <h1>BREACH PROTOCOL</h1>
+    <!-- Dynamic SVG Callout Leader Lines -->
+    <svg id="callout-svg" xmlns="http://www.w3.org/2000/svg"></svg>
+
+    <!-- Top Arsenal Bar -->
+    <div class="lobby-top">
+      <div class="brand-block">
+        <span class="menu-tag">// ARSENAL GUNSMITH</span>
+        <h1 id="gunsmith-wep-name">FN SCAR-H</h1>
+        <span id="gunsmith-wep-cal" class="cal-tag">7.62×51mm NATO</span>
       </div>
 
-      <div class="menu-columns">
-        <!-- Left: Arsenal + Gunsmith -->
-        <div class="menu-col">
-          <div class="loadout-box">
-            <div class="settings-title">ARSENAL LOADOUT</div>
-            <div class="loadout-row">
-              <span class="loadout-label">PRIMARY // SLOT [1]</span>
-              <div class="loadout-btns" id="primary-btns">
-                <button type="button" class="loadout-btn active" data-wep="scar">SCAR-H</button>
-                <button type="button" class="loadout-btn" data-wep="mp5sd">MP5SD</button>
-                <button type="button" class="loadout-btn" data-wep="m4">BENELLI M4</button>
-                <button type="button" class="loadout-btn" data-wep="awp">AI AWP</button>
-              </div>
-            </div>
-            <div class="loadout-row">
-              <span class="loadout-label">SECONDARY // SLOT [2]</span>
-              <div class="loadout-btns" id="secondary-btns">
-                <button type="button" class="loadout-btn active" data-wep="glock19">GLOCK 19</button>
-                <button type="button" class="loadout-btn" data-wep="deagle">DEAGLE .50</button>
-              </div>
-            </div>
-          </div>
-
-          <div class="loadout-box">
-            <div class="gunsmith-header">
-              <span class="settings-title">GUNSMITH // <span id="gunsmith-wep-name">FN SCAR-H</span></span>
-              <div class="gunsmith-tabs">
-                <button type="button" class="tab-btn active" id="tab-primary">PRIMARY</button>
-                <button type="button" class="tab-btn" id="tab-secondary">SECONDARY</button>
-              </div>
-            </div>
-            <div class="loadout-row">
-              <span class="loadout-label">OPTIC / SCOPE</span>
-              <div class="loadout-btns" id="att-optic-btns"></div>
-            </div>
-            <div class="loadout-row">
-              <span class="loadout-label">UNDERBARREL / GRIP</span>
-              <div class="loadout-btns" id="att-under-btns"></div>
-            </div>
-            <div class="loadout-row">
-              <span class="loadout-label">SIDE / RAIL</span>
-              <div class="loadout-btns" id="att-rail-btns"></div>
-            </div>
+      <div class="arsenal-selectors">
+        <div class="arsenal-group">
+          <span class="loadout-label">PRIMARY [1]</span>
+          <div class="loadout-btns" id="primary-btns">
+            <button type="button" class="loadout-btn active" data-wep="scar">SCAR-H</button>
+            <button type="button" class="loadout-btn" data-wep="ak47">AK-47M</button>
+            <button type="button" class="loadout-btn" data-wep="mp5sd">MP5SD</button>
+            <button type="button" class="loadout-btn" data-wep="p90">P90</button>
+            <button type="button" class="loadout-btn" data-wep="m4">M4 SHOTGUN</button>
+            <button type="button" class="loadout-btn" data-wep="awp">AI AWP</button>
           </div>
         </div>
-
-        <!-- Right: Settings & Deploy -->
-        <div class="menu-col">
-          <div class="settings-box">
-            <div class="settings-title">TACTICAL SETTINGS</div>
-            <div class="setting-row">
-              <label for="set-sens">MOUSE SENSITIVITY <input id="num-sens" class="num-input" type="number" min="0.05" max="5.0" step="0.05" value="1.00" /></label>
-              <input id="set-sens" type="range" min="0.05" max="5.0" step="0.05" value="1.0" />
-            </div>
-            <div class="setting-row">
-              <label for="set-ads-sens">ADS MULTIPLIER <span id="val-ads-sens">0.55x</span></label>
-              <input id="set-ads-sens" type="range" min="0.2" max="1.2" step="0.05" value="0.55" />
-            </div>
-            <div class="setting-row">
-              <label for="set-fov">FIELD OF VIEW <span id="val-fov">80°</span></label>
-              <input id="set-fov" type="range" min="65" max="105" step="1" value="80" />
-            </div>
-            <div class="setting-row">
-              <label for="set-vol">MASTER VOLUME <span id="val-vol">80%</span></label>
-              <input id="set-vol" type="range" min="0" max="1" step="0.05" value="0.8" />
-            </div>
-            <div class="setting-row checkbox-row">
-              <label for="set-toggle-lean">TOGGLE LEAN (Q / E)</label>
-              <input id="set-toggle-lean" type="checkbox" checked />
-            </div>
+        <div class="arsenal-group">
+          <span class="loadout-label">SECONDARY [2]</span>
+          <div class="loadout-btns" id="secondary-btns">
+            <button type="button" class="loadout-btn active" data-wep="glock19">GLOCK 19</button>
+            <button type="button" class="loadout-btn" data-wep="usps">USP-S</button>
+            <button type="button" class="loadout-btn" data-wep="deagle">DEAGLE .50</button>
           </div>
-
-          <button id="btn-play">DEPLOY</button>
-          <div id="load-status" class="load-status">LOADING SCULTA 3D ASSETS...</div>
         </div>
+      </div>
+
+      <div class="top-actions">
+        <button type="button" id="btn-settings" class="sec-btn">SETTINGS</button>
+        <button type="button" id="btn-play">DEPLOY</button>
+      </div>
+    </div>
+
+    <!-- Floating Attachment Callout Cards -->
+    <div id="card-optic" class="callout-card pos-top-left">
+      <div class="callout-title">OPTIC // SCOPE</div>
+      <div class="callout-btns" id="att-optic-btns"></div>
+    </div>
+
+    <div id="card-under" class="callout-card pos-bottom-left">
+      <div class="callout-title">UNDERBARREL // GRIP</div>
+      <div class="callout-btns" id="att-under-btns"></div>
+    </div>
+
+    <div id="card-rail" class="callout-card pos-top-right">
+      <div class="callout-title">SIDE // RAIL</div>
+      <div class="callout-btns" id="att-rail-btns"></div>
+    </div>
+
+    <!-- Live Weapon Stats Panel -->
+    <div class="stats-card pos-bottom-right">
+      <div class="callout-title">BALLISTIC STATS</div>
+      <div class="stat-row"><span>DAMAGE</span><div class="stat-bar"><div id="stat-damage" class="stat-fill"></div></div><b id="val-stat-damage">0</b></div>
+      <div class="stat-row"><span>FIRE RATE</span><div class="stat-bar"><div id="stat-firerate" class="stat-fill"></div></div><b id="val-stat-firerate">0</b></div>
+      <div class="stat-row"><span>CONTROL</span><div class="stat-bar"><div id="stat-control" class="stat-fill"></div></div><b id="val-stat-control">0</b></div>
+      <div class="stat-row"><span>MOBILITY</span><div class="stat-bar"><div id="stat-mobility" class="stat-fill"></div></div><b id="val-stat-mobility">0</b></div>
+      <div class="stat-row"><span>ACCURACY</span><div class="stat-bar"><div id="stat-accuracy" class="stat-fill"></div></div><b id="val-stat-accuracy">0</b></div>
+    </div>
+
+    <!-- Drag hint + Load status -->
+    <div class="inspect-hint">DRAG TO ROTATE 360° &bull; SCROLL TO ZOOM &bull; <span id="load-status">LOADING SCULTA 3D ASSETS...</span></div>
+
+    <!-- Settings Drawer Modal -->
+    <div id="settings-drawer" class="settings-drawer hidden">
+      <div class="settings-drawer-header">
+        <span class="settings-title">TACTICAL SETTINGS</span>
+        <button type="button" id="btn-close-settings" class="sec-btn">DONE</button>
+      </div>
+      <div class="setting-row">
+        <label for="set-sens">MOUSE SENSITIVITY <input id="num-sens" class="num-input" type="number" min="0.05" max="5.0" step="0.05" value="1.00" /></label>
+        <input id="set-sens" type="range" min="0.05" max="5.0" step="0.05" value="1.0" />
+      </div>
+      <div class="setting-row">
+        <label for="set-ads-sens">ADS MULTIPLIER <span id="val-ads-sens">0.55x</span></label>
+        <input id="set-ads-sens" type="range" min="0.2" max="1.2" step="0.05" value="0.55" />
+      </div>
+      <div class="setting-row">
+        <label for="set-fov">FIELD OF VIEW <span id="val-fov">80°</span></label>
+        <input id="set-fov" type="range" min="65" max="105" step="1" value="80" />
+      </div>
+      <div class="setting-row">
+        <label for="set-vol">MASTER VOLUME <span id="val-vol">80%</span></label>
+        <input id="set-vol" type="range" min="0" max="1" step="0.05" value="0.8" />
+      </div>
+      <div class="setting-row checkbox-row">
+        <label for="set-toggle-lean">TOGGLE LEAN (Q / E)</label>
+        <input id="set-toggle-lean" type="checkbox" checked />
       </div>
     </div>
   </div>

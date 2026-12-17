@@ -1,0 +1,19 @@
+units("m")
+
+# Long-Range LPVO / Sniper Scope with Turrets & Throw Lever
+mount = box(0.028, 0.110, 0.016, at=(0, 0, -0.022))
+  | add(cyl(0.019, 0.020, segs=20, axis="y", at=(0, -0.035, 0)))
+  | add(cyl(0.019, 0.020, segs=20, axis="y", at=(0, 0.035, 0)))
+  | mat("lpvo_dark", color=(0.15, 0.16, 0.18), metallic=0.85, roughness=0.30)
+
+tube = revolve([
+    (0.020, -0.105), (0.021, -0.075), (0.016, -0.055),
+    (0.016, 0.045), (0.024, 0.075), (0.024, 0.115), (0, 0.115), (0, -0.105)
+  ], segs=24)
+  | rot(-90, 0, 0)
+  | mat("lpvo_dark", color=(0.13, 0.14, 0.16), metallic=0.75, roughness=0.34)
+  | smooth(35)
+
+turrets = cyl(0.012, 0.016, segs=18, at=(0, 0, 0.022))
+  | add(cyl(0.010, 0.014, segs=18, axis="x", at=(0.018, 0, 0)))
+  | mat("lpvo_dark", color=(0.16, 0.17, 0.19), metallic=0.85, roughness=0.28)

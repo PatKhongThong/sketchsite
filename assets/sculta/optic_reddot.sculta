@@ -1,0 +1,15 @@
+units("m")
+
+# Aimpoint T2 Micro Red-Dot on Skeletonized Riser
+riser = box(0.026, 0.044, 0.020, at=(0, 0, -0.018))
+  | cut(box(0.032, 0.024, 0.010, at=(0, 0, -0.018)))
+  | mat("rd_dark", color=(0.14, 0.15, 0.17), metallic=0.85, roughness=0.30)
+
+tube = cyl(0.015, 0.052, segs=24, axis="y", at=(0, 0, 0.004))
+  | cut(cyl(0.012, 0.058, segs=24, axis="y", at=(0, 0, 0.004)))
+  | add(cyl(0.006, 0.014, segs=12, axis="x", at=(0.015, 0, 0.004)))
+  | mat("rd_dark", color=(0.14, 0.15, 0.17), metallic=0.85, roughness=0.30)
+  | smooth(35)
+
+lens = cyl(0.0115, 0.002, segs=20, axis="y", at=(0, 0, 0.004))
+  | mat("optic_lens", color=(0.12, 0.42, 0.48), metallic=0.20, roughness=0.05, alpha=0.20)

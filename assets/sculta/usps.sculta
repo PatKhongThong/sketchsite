@@ -1,0 +1,42 @@
+units("mm")
+
+# HK USP-S Tactical Pistol (Suppressed CS2 Icon)
+# +Y = muzzle, +Z = up, X = width
+
+frame = box(27, 168, 22, at=(0, 84, 4))
+  | bevel("vertical", 2.5, segs=1)
+  | add(box(25, 40, 88, at=(0, 0, -40)) | bevel("vertical", 5.0, segs=2) | rot(-20, 0, 0) | move(0, 24, -4))
+  | mat("usp_polymer", color=(0.12, 0.13, 0.14), roughness=0.70)
+  | smooth(35)
+
+trigger_guard = box(12, 48, 5, at=(0, 74, -26))
+  | add(box(12, 6, 22, at=(0, 96, -15)))
+  | mat("usp_polymer", color=(0.12, 0.13, 0.14), roughness=0.70)
+
+trigger = box(4, 5, 18, at=(0, 0, 0))
+  | rot(20, 0, 0)
+  | move(0, 68, -14)
+  | mat("usp_steel", color=(0.18, 0.19, 0.21), metallic=0.82, roughness=0.30)
+
+slide = box(26, 176, 24, at=(0, 88, 25))
+  | bevel("top_rim", 3.5, segs=1)
+  | cut(box(12, 38, 12, at=(10, 96, 30)))
+  | cut([box(28, 2.2, 16, at=(0, 14 + i*6, 25)) for i in range(6)])
+  | mat("usp_steel", color=(0.18, 0.19, 0.21), metallic=0.84, roughness=0.30)
+
+# Cylindrical Tactical Suppressor
+suppressor = revolve([(15, 0), (15.5, 145), (14, 150), (0, 150), (0, 0)], segs=24)
+  | rot(-90, 0, 0)
+  | move(0, 176, 24)
+  | mat("usp_supp", color=(0.11, 0.12, 0.13), metallic=0.75, roughness=0.35)
+  | smooth(35)
+
+magazine = box(20, 32, 84, at=(0, 10, -48))
+  | rot(-20, 0, 0)
+  | move(0, 22, -4)
+  | mat("usp_polymer", color=(0.10, 0.10, 0.11), roughness=0.72)
+
+sights = box(14, 10, 7, at=(0, 8, 40))
+  | cut(box(4, 14, 5, at=(0, 8, 42)))
+  | add(box(3.5, 10, 7, at=(0, 168, 40)))
+  | mat("usp_steel", color=(0.15, 0.16, 0.18), metallic=0.85, roughness=0.30)

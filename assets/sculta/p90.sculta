@@ -1,0 +1,40 @@
+units("mm")
+
+# FN P90 PDW (Futuristic Thumbhole Bullpup + Top-Mounted Translucent 50-Round Mag)
+# +Y = muzzle, +Z = up, X = width
+
+# Contoured Polymer Thumbhole Bullpup Body
+body = extrude2d([
+    (-165, -72), (-165, 24), (-10, 30), (145, 30), (185, 16),
+    (185, -18), (115, -36), (78, -88), (48, -88), (34, -44),
+    (-20, -44), (-52, -72)
+  ], -21, 21, holes=[
+    [(-118, -32), (-48, -32), (-36, -6), (-110, -4)],
+    [(6, -32), (48, -32), (56, -8), (12, -8)]
+  ])
+  | rot(0, 90, 0) | rot(90, 0, 0)
+  | mat("p90_polymer", color=(0.14, 0.15, 0.17), roughness=0.68)
+  | smooth(35)
+
+# Top-Mounted Translucent 50-Round Horizontal Magazine
+magazine = box(36, 235, 18, at=(0, 35, 39))
+  | bevel("top_rim", 3.0, segs=1)
+  | mat("p90_mag", color=(0.24, 0.26, 0.28), roughness=0.35, alpha=0.72)
+
+# Upper Receiver Bridge & Top Picatinny Rail
+upper_rec = box(32, 125, 32, at=(0, 145, 42))
+  | bevel("top_rim", 3.0, segs=1)
+  | add([box(21, 5, 4, at=(0, 95 + i*10, 60)) for i in range(10)])
+  | mat("p90_metal", color=(0.16, 0.17, 0.19), metallic=0.82, roughness=0.32)
+
+# Charging Handle & Trigger
+charging_handle = box(44, 14, 8, at=(0, 140, 26))
+  | mat("p90_metal", color=(0.22, 0.23, 0.25), metallic=0.85, roughness=0.28)
+
+trigger = box(4, 5, 18, at=(0, 38, -22))
+  | mat("p90_polymer", color=(0.18, 0.19, 0.20), roughness=0.55)
+
+# Short Fluted Barrel & Flash Hider
+barrel = cyl(9, 65, segs=20, axis="y", at=(0, 212, 16))
+  | add(cyl(12, 24, segs=20, axis="y", at=(0, 248, 16)))
+  | mat("p90_metal", color=(0.14, 0.15, 0.17), metallic=0.88, roughness=0.26)

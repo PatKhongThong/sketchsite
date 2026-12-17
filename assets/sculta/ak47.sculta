@@ -1,0 +1,73 @@
+units("mm")
+
+# AK-47 / AKM Tactical Rifle (Curved 7.62x39 Banana Mag + Slant Muzzle Brake + Wood/Polymer)
+# +Y = muzzle, +Z = up, X = width
+
+# Stamped Steel Receiver & Ribbed Dust Cover + Top Optic Rail
+receiver = box(34, 240, 42, at=(0, 120, 18))
+  | bevel("top_rim", 4.5, segs=1)
+  | cut(box(12, 74, 14, at=(14, 140, 26)))
+  | mat("ak_steel", color=(0.15, 0.16, 0.18), metallic=0.84, roughness=0.32)
+
+top_rail = box(20, 175, 5, at=(0, 115, 41))
+  | add([box(21, 5, 4, at=(0, 35 + i*10, 44.5)) for i in range(16)])
+  | mat("ak_steel", color=(0.14, 0.15, 0.17), metallic=0.85, roughness=0.30)
+
+# Bolt Carrier & Curved Charging Handle
+bolt_carrier = cyl(9, 72, segs=18, axis="y", at=(5, 140, 26))
+  | mat("bolt_steel", color=(0.60, 0.62, 0.65), metallic=0.92, roughness=0.18)
+
+charging_handle = box(18, 8, 6, at=(22, 165, 26))
+  | bevel("all", 1.5, segs=1)
+  | mat("bolt_steel", color=(0.55, 0.57, 0.60), metallic=0.90, roughness=0.20)
+
+# Wood/Bakelite Handguard & Gas Tube
+handguard = box(36, 155, 36, at=(0, 315, 18))
+  | bevel("vertical", 6.0, segs=2)
+  | cut([box(40, 16, 6, at=(0, 270 + i*28, 22)) for i in range(3)])
+  | mat("ak_wood", color=(0.48, 0.25, 0.12), roughness=0.55)
+  | smooth(35)
+
+# Heavy Barrel, Front Sight Tower & Iconic Slant Muzzle Brake
+barrel = cyl(9.5, 290, segs=22, axis="y", at=(0, 385, 18))
+  | add(cyl(8.5, 165, segs=18, axis="y", at=(0, 325, 38)))
+  | mat("ak_steel", color=(0.14, 0.15, 0.17), metallic=0.86, roughness=0.28)
+
+front_sight = box(16, 20, 36, at=(0, 485, 34))
+  | add(box(3, 12, 14, at=(7, 485, 52)))
+  | add(box(3, 12, 14, at=(-7, 485, 52)))
+  | mat("ak_steel", color=(0.14, 0.15, 0.17), metallic=0.85, roughness=0.30)
+
+muzzle_brake = cyl(11, 36, segs=20, axis="y", at=(0, 544, 18))
+  | mat("ak_steel", color=(0.13, 0.14, 0.16), metallic=0.88, roughness=0.26)
+
+# Bakelite Pistol Grip & Angled Stock
+pistol_grip = box(28, 34, 92, at=(0, 0, -44))
+  | bevel("vertical", 6.0, segs=2)
+  | rot(-22, 0, 0)
+  | move(0, 46, -4)
+  | mat("ak_bakelite", color=(0.42, 0.20, 0.10), roughness=0.62)
+
+stock = extrude2d([
+    (-225, -58), (-225, 14), (-12, 26), (-12, -8), (-165, -42)
+  ], -16, 16)
+  | rot(0, 90, 0) | rot(90, 0, 0)
+  | bevel("outer_rim", 2.5, segs=1)
+  | mat("ak_wood", color=(0.48, 0.25, 0.12), roughness=0.55)
+  | smooth(35)
+
+trigger = box(4, 5, 20, at=(0, 0, 0))
+  | rot(20, 0, 0)
+  | move(0, 94, -18)
+  | mat("ak_steel", color=(0.20, 0.21, 0.23), metallic=0.85, roughness=0.28)
+
+# Iconic Curved 7.62x39mm Banana Magazine
+magazine = loft([
+    (-10,  [(0, 32), (12, 26), (12, -26), (0, -32), (-12, -26), (-12, 26)]),
+    (-75,  [(0, 40), (12, 34), (12, -18), (0, -24), (-12, -18), (-12, 34)]),
+    (-145, [(0, 62), (12, 56), (12, 4), (0, -2), (-12, 4), (-12, 56)]),
+    (-205, [(0, 96), (12, 90), (12, 38), (0, 32), (-12, 38), (-12, 90)])
+  ])
+  | move(0, 165, 0)
+  | mat("ak_bakelite", color=(0.56, 0.26, 0.11), roughness=0.48)
+  | smooth(30)

@@ -40,15 +40,16 @@ export class SoundEngine {
     this._ensure();
     const now = this.ctx.currentTime;
     const isAwp = type === 'awp';
-    const isSuppressed = type === 'mp5sd';
+    const isSuppressed = type === 'mp5sd' || type === 'usps';
     const isShotgun = type === 'm4';
     const isDeagle = type === 'deagle';
+    const isAk = type === 'ak47';
 
     // 1. Sub-bass chest punch
     const sub = this.ctx.createOscillator();
     const subGain = this.ctx.createGain();
     sub.type = 'sine';
-    const startF = isAwp ? 120 : isShotgun ? 135 : isDeagle ? 150 : isSuppressed ? 190 : 165;
+    const startF = isAwp ? 120 : isShotgun ? 135 : isDeagle ? 150 : isAk ? 155 : isSuppressed ? 195 : 165;
     sub.frequency.setValueAtTime(startF, now);
     sub.frequency.exponentialRampToValueAtTime(28, now + (isAwp ? 0.34 : isShotgun ? 0.24 : 0.14));
     subGain.gain.setValueAtTime(isSuppressed ? 0.28 : isAwp ? 1.0 : isShotgun ? 0.92 : 0.72, now);
