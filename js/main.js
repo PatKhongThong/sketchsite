@@ -1,3 +1,4 @@
+import { buildYard, createStudio } from './yard.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
@@ -70,8 +71,8 @@ renderer.toneMappingExposure = 1.08;
 container.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x111822);
-scene.fog = new THREE.FogExp2(0x111822, 0.014);
+scene.background = new THREE.Color(0x69818e);
+scene.fog = new THREE.FogExp2(0x69818e, 0.019);
 
 const camera = new THREE.PerspectiveCamera(80, window.innerWidth / window.innerHeight, 0.04, 200);
 scene.add(camera);
@@ -93,8 +94,8 @@ composer.addPass(new OutputPass());
 // Clean Tactical Killhouse Lighting
 scene.add(new THREE.HemisphereLight(0xb8cde8, 0x222730, 0.78));
 
-const sunLight = new THREE.DirectionalLight(0xfff4e6, 2.5);
-sunLight.position.set(20, 30, 18);
+const sunLight = new THREE.DirectionalLight(0xffe2bb, 3.1);
+sunLight.position.set(26, 19, 12);
 sunLight.castShadow = true;
 sunLight.shadow.mapSize.set(2048, 2048);
 sunLight.shadow.camera.near = 2;
@@ -171,6 +172,7 @@ const envHitMeshes = [floor];
 const physics = new JoltPhysicsWorld();
 const player = new PlayerController(camera, colliders);
 const weapons = new WeaponManager(camera);
+const studio = createStudio(camera);
 const vfx = new VFXManager(scene, physics);
 const enemies = new EnemyManager(scene, physics);
 const sound = new SoundEngine();
@@ -227,6 +229,19 @@ let playerHp = 100;
 let playerArmor = 50;
 let flashbangs = 2;
 let flashTemplate = null;
+let fieldKit;
+let waveDelay = 0;
+let frags = 0;
+let deaths = 0;
+let footfall = 0;
+const record = document.getElementById('run-record');
+const report = document.getElementById('report');
+let reportTime = 0;
+function announce(text, duration = 1.6) {
+  report.textContent = text;
+  reportTime = duration;
+  report.classList.remove('hidden');
+}
 const activeFlashbangs = [];
 const barrels = [];
 const woodBarricades = [];
@@ -248,7 +263,7 @@ let lastPointerX = 0;
 let lastPointerY = 0;
 
 menuOverlay.addEventListener('mousedown', (e) => {
-  if (e.target !== menuOverlay) return;
+  if (e.target !== menuOverlay || e.button !== 0) return;
   draggingInspect = true;
   lastPointerX = e.clientX;
   lastPointerY = e.clientY;
@@ -269,9 +284,24 @@ window.addEventListener('mouseup', () => {
 });
 
 menuOverlay.addEventListener('wheel', (e) => {
-  if (!weapons.inspectMode) return;
+  if (!weapons.inspectMode || e.target !== menuOverlay) return;
   weapons.inspectZoom = THREE.MathUtils.clamp(weapons.inspectZoom + e.deltaY * 0.0008, 0.55, 1.65);
 }, { passive: true });
+
+function resetView() {
+  weapons.inspectYaw = -1.32;
+  weapons.inspectPitch = 0.12;
+  weapons.inspectZoom = 1;
+}
+document.getElementById('reset-view').addEventListener('click',resetView);
+menuOverlay.addEventListener('dblclick',e => { if (e.target === menuOverlay) resetView(); });
+window.addEventListener('keydown',e => {
+  if (!weapons.inspectMode || !settingsDrawer.classList.contains('hidden')) return;
+  if (e.code === 'ArrowLeft') weapons.inspectYaw -= 0.12;
+  if (e.code === 'ArrowRight') weapons.inspectYaw += 0.12;
+  if (e.code === 'ArrowUp') weapons.inspectPitch = Math.max(-0.8,weapons.inspectPitch-0.08);
+  if (e.code === 'ArrowDown') weapons.inspectPitch = Math.min(0.8,weapons.inspectPitch+0.08);
+});
 
 function renderAttachmentRow(container, wepId, slotName, options) {
   container.innerHTML = '';
@@ -281,9 +311,11 @@ function renderAttachmentRow(container, wepId, slotName, options) {
     btn.type = 'button';
     btn.className = 'loadout-btn' + (opt.id === currentId ? ' active' : '');
     btn.textContent = opt.label;
+    btn.setAttribute('aria-pressed', String(opt.id === currentId));
     btn.addEventListener('click', () => {
       weapons.setAttachment(wepId, slotName, opt.id);
       renderGunsmith();
+      container.querySelector('.active')?.focus({preventScroll:true});
     });
     container.appendChild(btn);
   }
@@ -312,6 +344,9 @@ function renderGunsmith() {
   renderAttachmentRow(attUnderBtns, editingWep, 'underbarrel', opts.underbarrel);
   renderAttachmentRow(attRailBtns, editingWep, 'rail', opts.rail);
   updateStatsPanel(editingWep);
+  for (const btn of [...primaryBtns,...secondaryBtns]) {
+    btn.setAttribute('aria-pressed',String(btn.classList.contains('active')));
+  }
   if (ready) {
     weapons.setInspectMode(true, editingWep);
   }
@@ -342,7 +377,8 @@ secondaryBtns.forEach((btn) => {
 renderGunsmith();
 
 function updateCalloutLines() {
-  if (!weapons.inspectMode || !ready) {
+  if (!weapons.inspectMode || !ready || window.innerWidth <= 950 || window.innerHeight <= 570) {
+    delete calloutSvg.dataset.lines;
     calloutSvg.innerHTML = '';
     return;
   }
@@ -364,11 +400,14 @@ function updateCalloutLines() {
 
     svgHtml += `
       <polyline points="${startX},${startY} ${elbowX},${startY} ${pt.x.toFixed(1)},${pt.y.toFixed(1)}"
-        fill="none" stroke="rgba(255, 70, 85, 0.85)" stroke-width="1.5" stroke-dasharray="4 3" />
-      <circle cx="${pt.x.toFixed(1)}" cy="${pt.y.toFixed(1)}" r="4.5" fill="#ff4655" stroke="#ece8e1" stroke-width="1.5" />
+        fill="none" stroke="rgba(255, 148, 99, 0.8)" stroke-width="1.5" stroke-dasharray="4 3" />
+      <circle cx="${pt.x.toFixed(1)}" cy="${pt.y.toFixed(1)}" r="4.5" fill="#ff8051" stroke="#ece8e1" stroke-width="1.5" />
     `;
   }
-  calloutSvg.innerHTML = svgHtml;
+  if (calloutSvg.dataset.lines !== svgHtml) {
+    calloutSvg.innerHTML = svgHtml;
+    calloutSvg.dataset.lines = svgHtml;
+  }
 }
 
 function placeScultaProp(template, x, z, rotY = 0, scale = 1, addCollider = true, isDynamic = false, mass = 60) {
@@ -381,7 +420,7 @@ function placeScultaProp(template, x, z, rotY = 0, scale = 1, addCollider = true
   const box = new THREE.Box3().setFromObject(obj);
   const size = new THREE.Vector3();
   const center = new THREE.Vector3();
-  box.getSize(size);
+  new THREE.Box3().setFromObject(template).getSize(size).multiplyScalar(scale);
   box.getCenter(center);
 
   if (addCollider) {
@@ -397,6 +436,7 @@ function placeScultaProp(template, x, z, rotY = 0, scale = 1, addCollider = true
         { x: 0, y: 0, z: 0 },
         { mass, restitution: 0.25, friction: 0.7, quat: obj.quaternion, meshOffset: { x: 0, y: -size.y * 0.5, z: 0 } }
       );
+      if (addCollider) entry.collider = box;
       obj.traverse((o) => { if (o.isMesh) o.userData.dynBody = entry; });
     } else if (addCollider) {
       physics.createStaticBox(center, { x: size.x * 0.5, y: size.y * 0.5, z: size.z * 0.5 }, rotY);
@@ -408,7 +448,7 @@ function placeScultaProp(template, x, z, rotY = 0, scale = 1, addCollider = true
 async function buildArenaAndLoad() {
   await physics.init();
   const gltfLoader = new GLTFLoader();
-  const [barrierGltf, wallGltf, crateGltf, treeGltf, flashGltf, barrelGltf, woodGltf, sandbagGltf, rackGltf, dummyGltf] = await Promise.all([
+  const [barrierGltf, wallGltf, crateGltf, treeGltf, flashGltf, barrelGltf, woodGltf, sandbagGltf, rackGltf, dummyGltf, bridge, kit] = await Promise.all([
     gltfLoader.loadAsync('assets/models/barrier.glb'),
     gltfLoader.loadAsync('assets/models/wall.glb'),
     gltfLoader.loadAsync('assets/models/crate.glb'),
@@ -418,9 +458,13 @@ async function buildArenaAndLoad() {
     gltfLoader.loadAsync('assets/models/wood_barricade.glb'),
     gltfLoader.loadAsync('assets/models/sandbag_bunker.glb'),
     gltfLoader.loadAsync('assets/models/server_rack.glb'),
-    gltfLoader.loadAsync('assets/models/target_dummy.glb')
+    gltfLoader.loadAsync('assets/models/target_dummy.glb'),
+    gltfLoader.loadAsync('assets/models/gantry.glb'),
+    gltfLoader.loadAsync('assets/models/field_kit.glb')
   ]);
   flashTemplate = flashGltf.scene;
+  fieldKit = kit.scene;
+  buildYard(scene, bridge.scene);
 
   [barrierGltf, wallGltf, crateGltf, treeGltf, barrelGltf, woodGltf, sandbagGltf, rackGltf, dummyGltf].forEach((g) => {
     g.scene.traverse((o) => {
@@ -492,6 +536,7 @@ async function buildArenaAndLoad() {
         barrelRef.meshes.push(o);
       }
     });
+    addSolidCover(barrelRef);
     barrels.push(barrelRef);
   }
 
@@ -515,6 +560,7 @@ async function buildArenaAndLoad() {
         woodRef.meshes.push(o);
       }
     });
+    addSolidCover(woodRef);
     woodBarricades.push(woodRef);
   }
 
@@ -534,7 +580,8 @@ async function buildArenaAndLoad() {
   weapons.setInspectMode(true, editingWep);
   enemies.spawnWave(1);
   ready = true;
-  loadStatus.textContent = 'READY // 9 SCULTA WEAPONS & OPTICS LOADED';
+  btnPlay.disabled = false;
+  loadStatus.textContent = 'READY';
   renderGunsmith();
 }
 
@@ -551,6 +598,13 @@ btnPlay.addEventListener('click', () => {
 
 document.addEventListener('pointerlockchange', () => {
   const locked = document.pointerLockElement === renderer.domElement;
+  document.getElementById('hud').classList.toggle('hidden', !locked);
+  if (!locked) {
+    record.textContent = `WAVE ${enemies.wave}   /   ${frags} ELIMINATIONS   /   ${deaths} DEATHS`;
+    btnPlay.textContent = 'RESUME';
+  } else if (btnPlay.textContent === 'DEPLOY') {
+    announce('NORTH TERMINAL   /   WAVE 1');
+  }
   menuOverlay.classList.toggle('hidden', locked);
   if (ready) {
     weapons.setInspectMode(!locked, editingWep);
@@ -619,16 +673,14 @@ const raycaster = new THREE.Raycaster();
 const tuckRay = new THREE.Raycaster();
 
 function spawnPickup(pos) {
-  const mesh = new THREE.Mesh(
-    new THREE.OctahedronGeometry(0.24, 0),
-    new THREE.MeshBasicMaterial({ color: 0x3fb950 })
-  );
+  const mesh = fieldKit.clone();
   mesh.position.set(pos.x, 0.55, pos.z);
   scene.add(mesh);
   pickups.push({ mesh, life: 18 });
 }
 
 function registerKill(res) {
+  frags++;
   killStreak += 1;
   streakTimer = 4.2;
   sound.playKillConfirm(killStreak);
@@ -638,18 +690,31 @@ function registerKill(res) {
   if (res.role === 'juggernaut' && res.pos) {
     spawnPickup(res.pos);
   }
-  if (enemies.enemies.length === 0) {
-    const nextWave = enemies.wave + 1;
+  if (!waveDelay && enemies.enemies.length === 0) {
+    waveDelay = 3.8;
+    announce(`WAVE ${enemies.wave} CLEAR   /   RESUPPLIED`,3.3);
     playerArmor = Math.min(50, playerArmor + 25);
     playerHp = Math.min(100, playerHp + 20);
     flashbangs = Math.min(3, flashbangs + 1);
-    enemies.spawnWave(nextWave);
+
   }
 }
 
-function breakWoodBarricade(wRef) {
+function addSolidCover(ref) {
+  if (!physics.ready) return;
+  const center = ref.colBox.getCenter(new THREE.Vector3());
+  const half = ref.colBox.getSize(new THREE.Vector3()).multiplyScalar(0.5);
+  ref.body = physics.createStaticBox(center, half);
+}
+
+function removeSolidCover(ref) {
+  if (ref.body) physics.removeEntry({ id: ref.body.GetID() });
+}
+
+function breakWoodBarricade(wRef, direction) {
   if (wRef.broken) return;
   wRef.broken = true;
+  removeSolidCover(wRef);
   scene.remove(wRef.root);
   const cIdx = colliders.indexOf(wRef.colBox);
   if (cIdx !== -1) colliders.splice(cIdx, 1);
@@ -658,13 +723,14 @@ function breakWoodBarricade(wRef) {
     if (eIdx !== -1) envHitMeshes.splice(eIdx, 1);
   }
   sound.playWoodShatter();
-  vfx.spawnWoodDebris(wRef.pos);
+  vfx.spawnWoodDebris(wRef.pos, direction);
   vfx.spawnImpactSparks(wRef.pos, new THREE.Vector3(0, 1, 0), false);
 }
 
 function detonateBarrel(bRef) {
   if (bRef.exploded) return;
   bRef.exploded = true;
+  removeSolidCover(bRef);
   scene.remove(bRef.root);
   const cIdx = colliders.indexOf(bRef.colBox);
   if (cIdx !== -1) colliders.splice(cIdx, 1);
@@ -684,7 +750,7 @@ function detonateBarrel(bRef) {
   for (const k of blastKills) registerKill(k);
 
   for (const w of woodBarricades) {
-    if (!w.broken && w.pos.distanceTo(bRef.pos) < 6.0) breakWoodBarricade(w);
+    if (!w.broken && w.pos.distanceTo(bRef.pos) < 6.0) breakWoodBarricade(w, w.pos.clone().sub(bRef.pos).normalize());
   }
   for (const other of barrels) {
     if (!other.exploded && other.pos.distanceTo(bRef.pos) < 6.5) {
@@ -765,10 +831,10 @@ function tryFire() {
         vfx.spawnImpactSparks(hit.point, normal, false);
         const wRef = hit.object.userData.woodRef;
         wRef.hp -= w.cfg.damage;
-        if (wRef.hp <= 0) breakWoodBarricade(wRef);
+        if (wRef.hp <= 0) breakWoodBarricade(wRef, dir);
       } else {
         if (hit.object.userData.dynBody) {
-          const imp = dir.clone().multiplyScalar(w.cfg.damage * 2.2);
+          const imp = dir.clone().multiplyScalar(Math.min(105, w.cfg.damage * 1.3));
           physics.applyImpulse(hit.object.userData.dynBody, imp, hit.point);
         }
         vfx.spawnImpactSparks(hit.point, normal, false);
@@ -785,6 +851,8 @@ function tryFire() {
 }
 
 function handleEnemyFire(origin, targetPos, dist) {
+  sound.playContact((origin.x-player.position.x)*Math.cos(player.yaw)/dist -
+    (origin.z-player.position.z)*Math.sin(player.yaw)/dist,dist);
   const dir = new THREE.Vector3().subVectors(targetPos, origin).normalize();
   vfx.spawnMuzzleFlash(origin, dir);
   vfx.spawnTracer(origin, targetPos, true);
@@ -801,6 +869,11 @@ function handleEnemyFire(origin, targetPos, dist) {
     player.addRecoil(0.035, (Math.random() - 0.5) * 0.04);
 
     if (playerHp <= 0) {
+      deaths++;
+      killStreak = 0;
+      player.velocity.set(0,0,0);
+      player.yaw = player.pitch = 0;
+      announce('REDEPLOYED   /   RECEIVING');
       playerHp = 100;
       playerArmor = 50;
       flashbangs = 2;
@@ -831,7 +904,12 @@ function animate() {
 
   if (ready) {
     if (weapons.inspectMode) {
-      player.update(dt, 0, 55);
+      if (camera.fov !== 55) {
+        camera.fov = 55;
+        camera.updateProjectionMatrix();
+      }
+      camera.updateMatrixWorld(true);
+      studio(true);
       weapons.update(dt, false, 0, 'STANDING', 0, 0);
       laserLine.visible = false;
       vfx.setLaserDot(null, false);
@@ -839,6 +917,13 @@ function animate() {
       scopeOverlay.classList.add('hidden');
       updateCalloutLines();
     } else {
+      studio(false);
+      if (reportTime > 0 && (reportTime -= dt) <= 0) report.classList.add('hidden');
+      if (waveDelay > 0 && (waveDelay -= dt) <= 0) {
+        waveDelay = 0;
+        enemies.spawnWave(enemies.wave + 1);
+        announce(`WAVE ${enemies.wave}   /   ${enemies.enemies.length} CONTACTS`);
+      }
       if (mouseDown && weapons.active && weapons.active.cfg.automatic) {
         tryFire();
       }
@@ -857,6 +942,13 @@ function animate() {
       const targetFov = THREE.MathUtils.lerp(player.baseFov, stats.adsFov, weapons.adsFactor) - (slowMoTimer > 0 ? 5 : 0);
 
       player.update(dt, weapons.adsFactor, targetFov);
+      if (player.grounded && player.slideTimer <= 0) {
+        footfall += player.speed*dt;
+        if (footfall > (player.stance === 'SPRINT' ? 2.1 : 1.65)) {
+          footfall = 0;
+          sound.playStep(player.stance);
+        }
+      }
 
       _fwd.set(0, 0, -1).applyQuaternion(camera.quaternion);
       tuckRay.set(camera.position, _fwd);
@@ -867,7 +959,7 @@ function animate() {
 
       weapons.update(dt, rightMouseDown, player.speed, player.stance, player.leanAmount, wallTuckSmooth);
       physics.step(worldDt, scene);
-      enemies.update(worldDt, player.position, envHitMeshes, handleEnemyFire);
+      enemies.update(worldDt, player.position, envHitMeshes, handleEnemyFire, colliders, player.eyeHeight);
       vfx.update(worldDt);
 
       // Update Supply Pickups

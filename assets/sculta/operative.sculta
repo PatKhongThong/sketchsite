@@ -4,14 +4,28 @@ units("m")
 # +Y = facing forward, +Z = up, standing at Z=0
 
 # Legs, Kneepads & Tactical Boots
-legs = cyl(0.11, 0.84, segs=16, at=(-0.15, 0, 0.44))
-  | add(cyl(0.11, 0.84, segs=16, at=(0.15, 0, 0.44)))
-  | add(box(0.14, 0.28, 0.12, at=(-0.15, 0.06, 0.06)) | bevel("top_rim", 0.02, segs=1))
-  | add(box(0.14, 0.28, 0.12, at=(0.15, 0.06, 0.06)) | bevel("top_rim", 0.02, segs=1))
-  | add(box(0.13, 0.08, 0.14, at=(-0.15, 0.11, 0.48)) | bevel("all", 0.015, segs=1))
-  | add(box(0.13, 0.08, 0.14, at=(0.15, 0.11, 0.48)) | bevel("all", 0.015, segs=1))
-  | mat("tac_pants", color=(0.17, 0.19, 0.23), roughness=0.75)
 
+left_leg = cyl(0.106, 0.38, segs=16, at=(-0.14,0,0.68))
+  | add(cyl(0.085,0.39,segs=16,at=(-0.14,0,0.30)))
+  | add(box(0.17,0.19,0.16,at=(-0.14,0.012,0.48)) | bevel("all",0.033,segs=2))
+  | mat("fatigues", color=(0.20,0.24,0.26), roughness=0.86)
+
+left_boot = box(0.17,0.31,0.14,at=(-0.14,0.055,0.073))
+  | bevel("all",0.03,segs=2)
+  | add(cyl(0.096,0.14,segs=16,at=(-0.14,0,0.16)))
+  | add(box(0.144,0.068,0.154,at=(-0.14,0.103,0.48)) | bevel("all",0.024,segs=2))
+  | mat("rubber", color=(0.075,0.085,0.10), roughness=0.64)
+
+right_leg = cyl(0.106, 0.38, segs=16, at=(0.14,0,0.68))
+  | add(cyl(0.085,0.39,segs=16,at=(0.14,0,0.30)))
+  | add(box(0.17,0.19,0.16,at=(0.14,0.012,0.48)) | bevel("all",0.033,segs=2))
+  | mat("fatigues", color=(0.20,0.24,0.26), roughness=0.86)
+
+right_boot = box(0.17,0.31,0.14,at=(0.14,0.055,0.073))
+  | bevel("all",0.03,segs=2)
+  | add(cyl(0.096,0.14,segs=16,at=(0.14,0,0.16)))
+  | add(box(0.144,0.068,0.154,at=(0.14,0.103,0.48)) | bevel("all",0.024,segs=2))
+  | mat("rubber", color=(0.075,0.085,0.10), roughness=0.64)
 # Armored Torso & Plate Carrier Vest
 torso = loft([
     (0.84, [(0, 0.14), (0.20, 0.06), (0.18, -0.12), (-0.18, -0.12), (-0.20, 0.06)]),
@@ -53,3 +67,24 @@ head_helmet = sphere(0.145, segs=20, rings=14)
 
 visor_glow = box(0.15, 0.03, 0.045, at=(0, 0.155, 1.61))
   | mat("visor_red", color=(1.0, 0.22, 0.16), emissive=(1.0, 0.15, 0.10), roughness=0.15)
+
+head_comms = cyl(0.073,0.054,segs=20,axis="x",at=(0.14,0,1.595))
+  | mirror("x")
+  | add(box(0.158,0.104,0.10,at=(0,0.098,1.53)) | bevel("all",0.022,segs=2))
+  | mat("graphite",color=(0.075,0.085,0.095),metallic=0.32)
+
+webbing = [box(0.34,0.038,0.018,at=(0,0.154,1.20+i*0.045)) for i in range(4)]
+  | mat("canvas",color=(0.34,0.37,0.31),roughness=0.9)
+
+pauldrons = box(0.148,0.24,0.166,at=(0.28,0,1.366))
+  | bevel("all",0.039,segs=3)
+  | mirror("x")
+  | mat("ceramic",color=(0.29,0.34,0.36),metallic=0.42)
+
+unit_mark = box(0.10,0.008,0.032,at=(0.28,0.121,1.37))
+  | mirror("x")
+  | mat("signal",color=(0.94,0.28,0.08),emissive=(0.38,0.036,0.004))
+
+gloves = cyl(0.058,0.22,segs=14,axis="x",at=(-0.10,0.34,1.14))
+  | add(cyl(0.059,0.16,segs=14,axis="x",at=(0.104,0.27,1.14)))
+  | mat("glove", color=(0.09,0.10,0.11))

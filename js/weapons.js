@@ -454,7 +454,7 @@ export class WeaponManager {
     // Inspect / CS2 Gunsmith state
     this.inspectMode = false;
     this.inspectWepId = 'scar';
-    this.inspectYaw = -0.65;
+    this.inspectYaw = -1.32;
     this.inspectPitch = 0.14;
     this.inspectZoom = 1.0;
 
@@ -611,12 +611,21 @@ export class WeaponManager {
       root.visible = id === this.activeId;
       this.holder.add(root);
 
-      this.weapons[id] = { cfg, root, parts, rest, holoDot, modules, ammo: cfg.magSize };
+      const bounds = new THREE.Box3().setFromObject(root);
+      const center = bounds.getCenter(new THREE.Vector3());
+      const extent = bounds.getSize(new THREE.Vector3()).length();
+      this.weapons[id] = { cfg, root, center, extent, parts, rest, holoDot, modules, ammo: cfg.magSize };
       this.applyAttachments(id);
     }));
   }
 
   setInspectMode(enabled, wepId = null) {
+    if (enabled) {
+      this.holder.traverse(obj => obj.layers.enable(1));
+    } else if (this.inspectMode) {
+      this.holder.rotation.set(0,0,0);
+      this.drawAnim = 1;
+    }
     this.inspectMode = enabled;
     if (wepId) this.inspectWepId = wepId;
     for (const [id, w] of Object.entries(this.weapons)) {
@@ -853,9 +862,12 @@ export class WeaponManager {
       const iw = this.weapons[this.inspectWepId];
       if (!iw) return;
       this.flashlight.intensity = 0;
-      const dist = iw.cfg.slot === 'secondary' ? 0.36 : 0.62;
-      this.holder.position.set(0.02, -0.02, -dist * this.inspectZoom);
+      const usable = Math.max(0.44, 1 - 550/window.innerWidth);
+      const dist = iw.extent / Math.min(1.08, usable*this.camera.aspect*0.94);
       this.holder.rotation.set(this.inspectPitch, this.inspectYaw, 0, 'YXZ');
+      this.holder.position.copy(iw.center).applyQuaternion(this.holder.quaternion).negate();
+      this.holder.position.z -= dist*this.inspectZoom;
+      this.holder.position.y -= dist*0.035;
       return;
     }
 
@@ -953,11 +965,14 @@ export class WeaponManager {
 
     const sprintRotY = stance === 'SPRINT' ? 0.42 : 0;
     const sprintRotX = stance === 'SPRINT' ? -0.18 : 0;
-    const reloadRotZ = this.isReloading ? 0.32 : 0;
+    const progress = this.isReloading ? 1-this.reloadTimer/w.cfg.reloadTime : 0;
+    const reloadRotZ = Math.sin(progress*Math.PI)*0.54;
+    this.holder.position.x -= reloadRotZ*0.085;
+    this.holder.position.z += reloadRotZ*0.09;
     const leanCantZ = -leanAmount * 0.14;
 
     this.holder.rotation.set(
-      this.recoilRotX + sprintRotX + wallTuck * 0.38 - drawDrop * 1.2,
+      this.recoilRotX + reloadRotZ*0.35 + sprintRotX + wallTuck * 0.38 - drawDrop * 1.2,
       THREE.MathUtils.lerp(this.holder.rotation.y, sprintRotY, 1 - Math.exp(-12 * dt)),
       THREE.MathUtils.lerp(this.holder.rotation.z, reloadRotZ + leanCantZ, 1 - Math.exp(-14 * dt))
     );

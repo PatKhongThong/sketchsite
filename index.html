@@ -34,7 +34,8 @@
   </div>
 
   <!-- Minimal Controls-Only In-Game HUD -->
-  <div id="hud">
+  <div id="hud" class="hidden">
+    <div id="report" role="status" class="hidden"></div>
     <div id="crosshair">
       <div class="ch-line ch-top"></div>
       <div class="ch-line ch-bottom"></div>
@@ -69,7 +70,7 @@
     <!-- Top Arsenal Bar -->
     <div class="lobby-top">
       <div class="brand-block">
-        <span class="menu-tag">// ARSENAL GUNSMITH</span>
+        <span class="menu-tag">BREACH  /  PROTOCOL</span>
         <h1 id="gunsmith-wep-name">FN SCAR-H</h1>
         <span id="gunsmith-wep-cal" class="cal-tag">7.62×51mm NATO</span>
       </div>
@@ -98,7 +99,7 @@
 
       <div class="top-actions">
         <button type="button" id="btn-settings" class="sec-btn">SETTINGS</button>
-        <button type="button" id="btn-play">DEPLOY</button>
+        <button type="button" id="btn-play" disabled>DEPLOY</button>
       </div>
     </div>
 
@@ -128,8 +129,12 @@
       <div class="stat-row"><span>ACCURACY</span><div class="stat-bar"><div id="stat-accuracy" class="stat-fill"></div></div><b id="val-stat-accuracy">0</b></div>
     </div>
 
-    <!-- Drag hint + Load status -->
-    <div class="inspect-hint">DRAG TO ROTATE 360° &bull; SCROLL TO ZOOM &bull; <span id="load-status">LOADING SCULTA 3D ASSETS...</span></div>
+    <div class="mission-strip">
+      <span class="mission-index">NT–04</span>
+      <div><strong>NORTH TERMINAL</strong><span id="run-record">SURVIVAL &nbsp; / &nbsp; HOLD THE YARD</span></div>
+      <button class="sec-btn" type="button" id="reset-view">RESET VIEW</button>
+    </div>
+    <div class="inspect-hint">DRAG OR ARROWS TO ROTATE &nbsp; / &nbsp; SCROLL TO ZOOM &nbsp; / &nbsp; <span id="load-status" role="status">LOADING</span></div>
 
     <!-- Settings Drawer Modal -->
     <div id="settings-drawer" class="settings-drawer hidden">

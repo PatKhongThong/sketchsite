@@ -29,6 +29,7 @@ export class PlayerController {
     this.leanAmount = 0;
     this.slideTimer = 0;
     this.grounded = true;
+    this.landing = 0;
     this.bobPhase = 0;
     this.bobAmp = 0;
 
@@ -149,10 +150,12 @@ export class PlayerController {
       this.slideTimer = 0;
     }
 
+    this.landing *= Math.exp(-11 * dt);
     this.velocity.y -= 20.0 * dt;
     this.position.addScaledVector(this.velocity, dt);
 
     if (this.position.y <= 0) {
+      if (!this.grounded) this.landing = Math.min(0.145,-this.velocity.y*0.016);
       this.position.y = 0;
       this.velocity.y = 0;
       this.grounded = true;
@@ -173,6 +176,9 @@ export class PlayerController {
         const overlap = playerRadius - dist;
         this.position.x += (dx / dist) * overlap;
         this.position.z += (dz / dist) * overlap;
+        const inward = Math.min(0,(this.velocity.x*dx + this.velocity.z*dz)/dist);
+        this.velocity.x -= inward*dx/dist;
+        this.velocity.z -= inward*dz/dist;
       }
     }
 
@@ -211,7 +217,7 @@ export class PlayerController {
     const bobY = Math.sin(this.bobPhase * 2) * this.bobAmp;
     this.camera.position.set(
       this.position.x + leanOffset.x,
-      this.position.y + this.eyeHeight + bobY,
+      this.position.y + this.eyeHeight + bobY - this.landing,
       this.position.z + leanOffset.z
     );
 

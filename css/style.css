@@ -523,3 +523,98 @@ html, body {
   padding: 2px 6px;
   text-align: right;
 }
+
+/* North Terminal armory */
+:root {
+  --val-red: #ff8051;
+  --val-card: rgba(11,20,25,0.94);
+  --val-muted: #b1c4c9;
+}
+#menu-overlay {
+  background: linear-gradient(180deg,#07101488,transparent 32%,transparent 64%,#081014b8);
+}
+.lobby-top {
+  top: 0;
+  left: 0;
+  right: 0;
+  padding: 16px 24px;
+  clip-path: none;
+  border: 0;
+  border-bottom: 1px solid #9bbbc446;
+}
+.brand-block { padding-left: 14px; border-left: 4px solid var(--val-red); }
+.brand-block h1 { line-height: 1; }
+.menu-tag, .callout-title { color: #ff986f; }
+.callout-card, .stats-card {
+  padding: 16px;
+  border: 1px solid #aac6ca44;
+  border-top: 2px solid #86c6bf;
+  box-shadow: 0 12px 38px #030a0d40;
+}
+.loadout-btn { min-height: 30px; font-size: 12px; }
+.loadout-btn.active, #btn-play { background: var(--val-red); color: #11191c; border-color: var(--val-red); }
+.loadout-btn:not(.active):hover { background: #30464a; }
+#btn-play:disabled { opacity: .55; cursor: wait; }
+button:focus-visible, input:focus-visible { outline: 3px solid #adf5ed; outline-offset: 3px; }
+.stat-fill { background: #87ded0; }
+.stat-bar { height: 4px; }
+.mission-strip {
+  position: fixed;
+  left: 50%;
+  bottom: 52px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  white-space: nowrap;
+  letter-spacing: .1em;
+  cursor: default;
+  z-index: 25;
+}
+.mission-index { color: #9ce3d7; font: bold 14px monospace; }
+.mission-strip strong { font: 600 23px/1 var(--font-display); }
+#run-record { display:block; font: bold 11px var(--font-ui); color: #c1ced1; }
+#load-status { color: #8ee6d4; }
+#report {
+  position: absolute;
+  top: 12%;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #091419da;
+  border-bottom: 2px solid #8ee6d4;
+  padding: 8px 24px;
+  font: 600 20px var(--font-display);
+  letter-spacing: .15em;
+  white-space: nowrap;
+}
+@media (max-width: 1190px) {
+  .lobby-top { gap: 9px; padding: 10px 14px; }
+  .loadout-btn { padding: 4px 6px; }
+  .loadout-label { display: none; }
+  .brand-block { min-width: 134px; }
+  .top-actions { flex-direction: column-reverse; }
+  #btn-play { padding: 3px 16px; font-size: 20px; }
+  .callout-card, .stats-card { width: 205px; padding: 11px; }
+}
+@media (max-width: 950px), (max-height: 570px) {
+  #menu-overlay {
+    display: grid;
+    grid-template-columns: repeat(2,minmax(0,1fr));
+    gap: 8px;
+    padding: 8px;
+    overflow-y: auto;
+    align-content: start;
+  }
+  .lobby-top,.callout-card,.stats-card,.mission-strip,.inspect-hint {
+    position: static; transform: none; width: auto;
+  }
+  .lobby-top,.mission-strip,.inspect-hint { grid-column: 1 / -1; flex-wrap: wrap; }
+  .lobby-top { margin-bottom: 42vh; }
+  .mission-strip { justify-content: center; white-space: normal; }
+  .inspect-hint { text-align:center; }
+  #callout-svg { display:none; }
+  .settings-drawer { max-height:95vh; max-width:96vw; overflow:auto; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .loadout-btn,.stat-fill { transition:none; }
+}

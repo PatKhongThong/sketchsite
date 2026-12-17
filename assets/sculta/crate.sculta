@@ -17,3 +17,18 @@ latches = box(0.16, 0.08, 0.24, at=(-0.45, 0.89, 1.16))
   | add(box(0.16, 0.08, 0.24, at=(0.45, 0.89, 1.16)))
   | mirror("y")
   | mat("latch_amber", color=(0.78, 0.58, 0.18), metallic=0.60, roughness=0.35)
+
+rails = [box(0.075,1.82,0.99,at=(-0.6+i*0.3,0,0.67)) for i in range(5)]
+  | mat("rib",color=(0.18,0.23,0.17),roughness=0.62)
+
+straps = box(0.105,1.88,1.368,at=(0.45,0,0.69))
+  | bevel("all",0.018,segs=2)
+  | mirror("x")
+  | mat("nylon",color=(0.095,0.11,0.13),roughness=0.83)
+
+plates = box(0.42,0.045,0.16,at=(0,0.915,0.79))
+  | mirror("y")
+  | mat("ivory",color=(0.78,0.76,0.63))
+
+codes = [box(0.022,1.89,0.10,at=(-0.16+i*0.044,0,0.79)) for i in range(6)]
+  | mat("ink",color=(0.045,0.052,0.06))

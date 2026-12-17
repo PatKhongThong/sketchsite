@@ -1,3 +1,4 @@
+import { YardRoutes } from './navigation.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
@@ -26,6 +27,7 @@ export class EnemyManager {
     this.dyingEnemies = [];
     this.hitMeshes = [];
     this.wave = 1;
+    this.routes = new YardRoutes();
     this.losRay = new THREE.Raycaster();
   }
 
@@ -67,6 +69,20 @@ export class EnemyManager {
 
     const enemy = {
       root,
+      legs: ['left','right'].map(side => {
+        const hip = new THREE.Group();
+        hip.position.y = 0.83;
+        root.add(hip);
+        for (const part of ['leg','boot']) {
+          const mesh = root.getObjectByName(side+'_'+part);
+          if (mesh) {
+            hip.add(mesh);
+            mesh.position.y -= hip.position.y;
+          }
+        }
+        return hip;
+      }),
+      gait: 0, blocked: true, stride: new THREE.Vector3(),
       role,
       baseScale,
       hp: maxHp,
@@ -89,7 +105,7 @@ export class EnemyManager {
           obj.material.color.setHex(0x52452d);
         }
         obj.userData.targetRef = enemy;
-        obj.userData.isHead = obj.name === 'head_helmet' || obj.name === 'visor_glow';
+        obj.userData.isHead = obj.name.startsWith('head_') || obj.name === 'visor_glow';
         this.hitMeshes.push(obj);
         enemy.meshes.push(obj);
       }
@@ -192,11 +208,12 @@ export class EnemyManager {
     return count;
   }
 
-  update(dt, playerPos, envMeshes, onEnemyFire) {
+  update(dt, playerPos, envMeshes, onEnemyFire, boxes, eyeHeight) {
+    this.routes.update(dt, playerPos, boxes);
     for (const e of this.enemies) {
       if (e.stunTimer > 0) {
         e.stunTimer -= dt;
-        e.root.rotation.y += dt * 4.5;
+        e.root.rotation.x = 0.17 + Math.sin(e.stunTimer * 9) * 0.045;
         continue;
       }
 
@@ -204,43 +221,56 @@ export class EnemyManager {
       const dz = playerPos.z - e.root.position.z;
       const distToPlayer = Math.hypot(dx, dz) || 0.001;
 
-      if (e.role === 'rusher' && distToPlayer > 4.2 && distToPlayer < 36) {
-        // Rusher aggressively closes distance
-        const rushSpeed = 4.4;
-        e.root.position.x += (dx / distToPlayer) * rushSpeed * dt;
-        e.root.position.z += (dz / distToPlayer) * rushSpeed * dt;
+      const pos = e.root.position;
+      const rush = e.role === 'rusher';
+      const advance = e.blocked || distToPlayer > (rush ? 4 : 14);
+      e.strafePhase += dt * e.strafeSpeed;
+      const step = e.stride;
+      if (advance) {
+        this.routes.steer(pos,step).multiplyScalar(rush ? 4.35 : e.role === 'juggernaut' ? 1.55 : 2.45);
       } else {
-        e.strafePhase += dt * e.strafeSpeed;
-        e.root.position.x = e.anchor.x + Math.sin(e.strafePhase) * e.strafeAmp;
-        if (e.role === 'juggernaut' && distToPlayer > 9) {
-          e.root.position.z += (dz / distToPlayer) * 1.1 * dt;
+        step.set(dz,0,-dx).normalize().multiplyScalar(Math.cos(e.strafePhase)*1.65);
+      }
+      for (const neighbor of this.enemies) {
+        if (neighbor === e) continue;
+        const x = pos.x-neighbor.root.position.x, z = pos.z-neighbor.root.position.z;
+        const separation = Math.hypot(x,z);
+        if (separation > 0 && separation < 1.35) {
+          step.x += x*(1.35-separation)*3/separation;
+          step.z += z*(1.35-separation)*3/separation;
         }
       }
-
-      e.root.rotation.y = Math.atan2(dx, dz);
-
-      if (e.flashTimer > 0) {
-        e.flashTimer -= dt;
-        e.root.scale.setScalar(e.baseScale * 1.07);
-      } else {
-        e.root.scale.setScalar(e.baseScale);
-      }
+      const x = pos.x, z = pos.z;
+      this.routes.move(pos,step.multiplyScalar(dt));
+      const travel = Math.hypot(pos.x-x,pos.z-z);
+      e.gait += travel*4.8;
+      const swing = Math.sin(e.gait)*Math.min(0.51,travel/Math.max(dt,0.001)*0.16);
+      e.legs[0].rotation.x = swing;
+      e.legs[1].rotation.x = -swing;
+      pos.y = Math.abs(swing)*0.05;
+      // Sculta exports the front of the character toward local -Z.
+      e.root.rotation.y = Math.atan2(-dx,-dz);
+      e.flashTimer = Math.max(0,e.flashTimer-dt);
+      e.root.rotation.x = -e.flashTimer*1.3;
 
       e.fireCooldown -= dt;
       if (e.fireCooldown <= 0) {
         const baseCd = e.role === 'juggernaut' ? 0.65 : e.role === 'rusher' ? 0.85 : 1.5;
         e.fireCooldown = Math.max(0.45, baseCd - this.wave * 0.08) + Math.random() * 0.55;
         const eyeOrigin = new THREE.Vector3(e.root.position.x, 1.48 * e.baseScale, e.root.position.z);
-        const targetPos = new THREE.Vector3(playerPos.x, playerPos.y + 1.45, playerPos.z);
+        const targetPos = new THREE.Vector3(playerPos.x, playerPos.y + eyeHeight, playerPos.z);
         const dir = new THREE.Vector3().subVectors(targetPos, eyeOrigin);
         const dist = dir.length();
+        e.blocked = true;
         if (dist < 38) {
           dir.normalize();
           this.losRay.set(eyeOrigin, dir);
           this.losRay.far = dist;
           const blocked = this.losRay.intersectObjects(envMeshes, false);
-          if (blocked.length === 0) {
+          e.blocked = blocked.length > 0;
+          if (!e.blocked) {
             onEnemyFire(eyeOrigin, targetPos, dist);
+            e.root.rotation.x = -0.05;
           }
         }
       }

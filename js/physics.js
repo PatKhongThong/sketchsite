@@ -105,7 +105,7 @@ export class JoltPhysicsWorld {
 
   createDynamicBox(mesh, halfExtents, pos, linVel = { x: 0, y: 0, z: 0 }, angVel = { x: 0, y: 0, z: 0 }, opts = {}) {
     const Jolt = this.Jolt;
-    const shape = new Jolt.BoxShape(new Jolt.Vec3(halfExtents.x, halfExtents.y, halfExtents.z), 0.01);
+    const shape = new Jolt.BoxShape(new Jolt.Vec3(halfExtents.x, halfExtents.y, halfExtents.z), Math.min(0.01, halfExtents.x/2, halfExtents.y/2, halfExtents.z/2));
     const rpos = new Jolt.RVec3(pos.x, pos.y, pos.z);
     const quat = opts.quat
       ? new Jolt.Quat(opts.quat.x, opts.quat.y, opts.quat.z, opts.quat.w)
@@ -139,6 +139,7 @@ export class JoltPhysicsWorld {
       id,
       mesh,
       offset: opts.meshOffset || { x: 0, y: 0, z: 0 },
+      mass: opts.mass ?? 1,
       life: opts.life ?? null
     };
     this.dynamicBodies.push(entry);
@@ -174,6 +175,7 @@ export class JoltPhysicsWorld {
       id,
       mesh,
       offset: { x: 0, y: 0, z: 0 },
+      mass: opts.mass ?? 1,
       life: opts.life ?? null
     };
     this.dynamicBodies.push(entry);
@@ -186,26 +188,29 @@ export class JoltPhysicsWorld {
     this.bodyInterface.ActivateBody(entry.id);
     const imp = new Jolt.Vec3(impulse.x, impulse.y, impulse.z);
     if (point) {
-      this.bodyInterface.AddImpulse(entry.id, imp, new Jolt.RVec3(point.x, point.y, point.z));
+      const at = new Jolt.RVec3(point.x, point.y, point.z);
+      this.bodyInterface.AddImpulse(entry.id, imp, at);
+      Jolt.destroy(at);
     } else {
       this.bodyInterface.AddImpulse(entry.id, imp);
     }
+    Jolt.destroy(imp);
   }
 
   applyExplosionImpulse(origin, radius = 9.0, strength = 650) {
-    if (!this.bodyInterface) return;
+    if (!this.ready) return;
     const Jolt = this.Jolt;
     for (const entry of this.dynamicBodies) {
-      const p = this.bodyInterface.GetCenterOfMassPosition(entry.id);
+      const p = entry.body.GetCenterOfMassPosition();
       const dx = p.GetX() - origin.x;
       const dy = p.GetY() - origin.y + 0.6;
       const dz = p.GetZ() - origin.z;
       const dist = Math.hypot(dx, dy, dz);
       if (dist < radius && dist > 0.01) {
         const falloff = 1 - dist / radius;
-        const scale = (strength * falloff) / dist;
+        const scale = Math.min(strength, entry.mass * 14) * falloff / dist;
         this.bodyInterface.ActivateBody(entry.id);
-        this.bodyInterface.AddImpulse(entry.id, new Jolt.Vec3(dx * scale, Math.max(4, dy * scale), dz * scale));
+        this.applyImpulse(entry, { x: dx * scale, y: Math.max(0, dy * scale), z: dz * scale });
       }
     }
   }
@@ -234,8 +239,12 @@ export class JoltPhysicsWorld {
   }
 
   _step(dt, scene) {
-    const steps = dt > 1 / 55 ? 2 : 1;
-    this.joltInterface.Step(dt, steps);
+    const tick = 1 / 120;
+    this.accumulator = Math.min((this.accumulator || 0) + dt, 0.1);
+    while (this.accumulator >= tick) {
+      this.joltInterface.Step(tick, 1);
+      this.accumulator -= tick;
+    }
 
     for (let i = this.dynamicBodies.length - 1; i >= 0; i--) {
       const entry = this.dynamicBodies[i];
@@ -247,14 +256,15 @@ export class JoltPhysicsWorld {
         }
       }
 
-      const pos = this.bodyInterface.GetCenterOfMassPosition(entry.id);
-      const rot = this.bodyInterface.GetRotation(entry.id);
+      const pos = entry.body.GetCenterOfMassPosition();
+      const rot = entry.body.GetRotation();
       entry.mesh.quaternion.set(rot.GetX(), rot.GetY(), rot.GetZ(), rot.GetW());
       entry.mesh.position.set(pos.GetX(), pos.GetY(), pos.GetZ());
       if (entry.offset.y !== 0) {
         // Apply local center-of-mass offset so ground-pivoted meshes align with Jolt box center
         entry.mesh.translateY(entry.offset.y);
       }
+      if (entry.collider) entry.collider.setFromObject(entry.mesh);
     }
   }
 }

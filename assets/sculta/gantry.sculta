@@ -1,0 +1,28 @@
+units("m")
+# Twin lattice service bridge, clear span above the yard
+beams = box(44.8,0.32,0.28,at=(0,0.71,6.85))
+  | add(box(44.8,0.32,0.28,at=(0,0.71,5.18)))
+  | mirror("y")
+  | mat("gunmetal",color=(0.19,0.24,0.27),metallic=0.54,roughness=0.44)
+
+struts = [box(0.13,0.18,2.48) | rot(0,50,0) | move(-21+i*4,0.71,6.015) for i in range(11)]
+  | mirror("y")
+  | mat("oxide",color=(0.88,0.32,0.09),roughness=0.64)
+
+bracing = [box(0.13,0.18,2.48) | rot(0,-50,0) | move(-19+i*4,0.71,6.015) for i in range(11)]
+  | mirror("y")
+  | mat("oxide",color=(0.88,0.32,0.09),roughness=0.64)
+
+supports = box(0.65,1.8,6.94,at=(22.35,0,3.47))
+  | bevel("vertical",0.07,segs=2)
+  | mirror("x")
+  | mat("pylon",color=(0.27,0.31,0.34),metallic=0.43)
+
+conduit = [cyl(0.087,44,segs=12,axis="x",at=(0,-0.36+i*0.36,5.48)) for i in range(3)]
+  | mat("galvanized",color=(0.52,0.57,0.58),metallic=0.65)
+
+lamps = [box(3.2,0.56,0.16,at=(-18+i*6,0,5.04)) for i in range(7)]
+  | mat("porcelain",color=(0.12,0.14,0.16))
+
+diffusers = [box(2.96,0.42,0.065,at=(-18+i*6,0,4.94)) for i in range(7)]
+  | mat("fluorescent",color=(0.88,0.96,1),emissive=(0.8,0.94,1))

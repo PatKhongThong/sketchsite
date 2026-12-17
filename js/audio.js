@@ -36,6 +36,37 @@ export class SoundEngine {
     return buf;
   }
 
+  _transient(duration, frequency, volume, pan) {
+    this._ensure();
+    const ctx = this.ctx, now = ctx.currentTime;
+    this.shortNoise ??= this._noiseBuffer(0.24);
+    const source = ctx.createBufferSource();
+    source.buffer = this.shortNoise;
+    source.playbackRate.value = 0.91+Math.random()*0.18;
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(frequency,now);
+    filter.frequency.exponentialRampToValueAtTime(105,now+duration);
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(volume,now);
+    gain.gain.exponentialRampToValueAtTime(0.0001,now+duration);
+    const stereo = ctx.createStereoPanner();
+    stereo.pan.value = Math.max(-1,Math.min(1,pan));
+    source.connect(filter).connect(gain).connect(stereo).connect(this.master);
+    source.start(now);
+    source.stop(now+duration);
+  }
+
+  playStep(stance) {
+    this.leftStep = !this.leftStep;
+    const level = stance === 'SPRINT' ? 0.31 : stance === 'CROUCH' ? 0.048 : 0.16;
+    this._transient(0.135,690,level,this.leftStep ? -0.18 : 0.18);
+  }
+
+  playContact(pan,distance) {
+    this._transient(0.21,4700-distance*75,0.52/(1+distance*0.1),pan);
+  }
+
   playGunshot(type = 'scar') {
     this._ensure();
     const now = this.ctx.currentTime;

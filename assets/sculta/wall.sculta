@@ -15,3 +15,14 @@ steel_frame = box(0.22, 0.56, 3.80, at=(-1.89, 0, 1.90))
 
 hazard_trim = box(3.56, 0.48, 0.08, at=(0, 0, 0.24))
   | mat("hazard_amber", color=(0.82, 0.56, 0.12), roughness=0.50)
+
+channels = [box(3.56,0.467,0.033,at=(0,0,0.53+i*0.38)) for i in range(8)]
+  | mat("seams",color=(0.105,0.135,0.16),roughness=0.78)
+
+flashings = box(0.16,0.596,0.48,at=(1.89,0,3.26))
+  | mirror("x")
+  | mat("signal",color=(0.97,0.36,0.08),roughness=0.64)
+
+fasteners = [cyl(0.036,0.59,segs=6,axis="y",at=(1.89,0,0.42+i*0.48)) for i in range(6)]
+  | mirror("x")
+  | mat("nickel",color=(0.55,0.60,0.62),metallic=0.68)

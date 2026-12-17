@@ -31,17 +31,6 @@ mag_tube = revolve([(11.5, 0), (11.5, 445), (0, 445), (0, 0)], segs=24)
   | smooth(35)
 
 # Ribbed Polymer Forend Handguard
-handguard = loft([
-    (212, [(0, 16), (20, 10), (22, -16), (0, -24), (-22, -16), (-20, 10)]),
-    (385, [(0, 16), (20, 10), (22, -16), (0, -24), (-22, -16), (-20, 10)])
-  ])
-  | rot(-90, 0, 0)
-  | move(0, 0, 0)
-  | mat("polymer_black", color=(0.12, 0.12, 0.13), roughness=0.72)
-  | smooth(35)
-
-# Wait: handguard loft(z=212..385) with rot(-90,0,0) maps +Z -> +Y, +Y -> -Z!
-# Let's keep handguard simple & accurate using revolved/beveled box at Y=298
 handguard = box(40, 175, 36, at=(0, 298, 4))
   | bevel("vertical", 6.0, segs=2)
   | cut([box(44, 6, 3, at=(0, 235 + i*14, -14)) for i in range(9)])
@@ -74,3 +63,23 @@ rear_sight = box(24, 24, 10, at=(0, 26, 44))
 front_sight = box(14, 16, 20, at=(0, 650, 42))
   | add(cyl(1.5, 12, segs=10, at=(0, 650, 54)))
   | mat("m4_steel", color=(0.15, 0.16, 0.18), metallic=0.85, roughness=0.30)
+
+# North Terminal inventory tag, countersunk ends and enamel batch stripes
+inventory = box(37.4,70,12,at=(0,49,14))
+  | bevel("all",0.65,segs=2)
+  | mat("tag",color=(0.069,0.083,0.091),metallic=0.5,roughness=0.38)
+
+tag_rims = [cyl(3.2,38.2,axis="x",segs=20,at=(0,19.0+i*60,14)) for i in range(2)]
+  | mat("stainless",color=(0.46,0.49,0.52),metallic=0.78,roughness=0.24)
+
+tag_inset = [cyl(1.8,38.4,axis="x",segs=6,at=(0,19.0+i*60,14)) for i in range(2)]
+  | mat("inset",color=(0.08,0.09,0.10),metallic=0.63)
+
+batch = [box(37.8,1.7,7,at=(0,26.0+i*3.2,14)) for i in range(3)]
+  | mat("batch",color=(0.83,0.57,0.16),roughness=0.56)
+
+etch = [box(37.7,0.72,5,at=(0,50+i*1.45,14)) for i in range(10)]
+  | mat("engraved",color=(0.58,0.60,0.57),metallic=0.4)
+
+fluting = [box(42,3.2,13,at=(0,225+i*12,4)) for i in range(13)]
+  | mat("flute",color=(0.17,0.13,0.105),roughness=0.74)

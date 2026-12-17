@@ -71,3 +71,23 @@ magazine = loft([
   | move(0, 165, 0)
   | mat("ak_bakelite", color=(0.56, 0.26, 0.11), roughness=0.48)
   | smooth(30)
+
+# North Terminal inventory tag, countersunk ends and enamel batch stripes
+inventory = box(35.4,76,12,at=(0,56,10))
+  | bevel("all",0.65,segs=2)
+  | mat("tag",color=(0.069,0.083,0.091),metallic=0.5,roughness=0.38)
+
+tag_rims = [cyl(3.2,36.2,axis="x",segs=20,at=(0,23.0+i*66,10)) for i in range(2)]
+  | mat("stainless",color=(0.46,0.49,0.52),metallic=0.78,roughness=0.24)
+
+tag_inset = [cyl(1.8,36.4,axis="x",segs=6,at=(0,23.0+i*66,10)) for i in range(2)]
+  | mat("inset",color=(0.08,0.09,0.10),metallic=0.63)
+
+batch = [box(35.8,1.7,7,at=(0,30.0+i*3.2,10)) for i in range(3)]
+  | mat("batch",color=(0.64,0.36,0.14),roughness=0.56)
+
+etch = [box(35.7,0.72,5,at=(0,57+i*1.45,10)) for i in range(10)]
+  | mat("engraved",color=(0.58,0.60,0.57),metallic=0.4)
+
+fluting = [box(37.4,3.2,13,at=(0,254+i*11,10)) for i in range(13)]
+  | mat("flute",color=(0.17,0.13,0.105),roughness=0.74)

@@ -148,7 +148,7 @@ export class VFXManager {
     });
   }
 
-  spawnWoodDebris(pos) {
+  spawnWoodDebris(pos, direction) {
     for (let i = 0; i < 8; i++) {
       const mesh = new THREE.Mesh(this.woodDebrisGeo, this.woodDebrisMat);
       const p = {
@@ -164,6 +164,8 @@ export class VFXManager {
         y: 2 + Math.random() * 5,
         z: (Math.random() - 0.5) * 8
       };
+      vel.x += direction.x * 5;
+      vel.z += direction.z * 5;
       const ang = {
         x: (Math.random() - 0.5) * 18,
         y: (Math.random() - 0.5) * 18,
@@ -178,6 +180,9 @@ export class VFXManager {
           ang,
           { mass: 1.5, restitution: 0.35, friction: 0.65, life: 3.5 }
         );
+      } else {
+        this.casings.push({mesh, vel: new THREE.Vector3(vel.x, vel.y, vel.z),
+          angVel: new THREE.Vector3(ang.x, ang.y, ang.z), life: 3.5});
       }
     }
   }
