@@ -1,5 +1,3 @@
-import initJolt from './vendor/jolt/jolt-physics.wasm.js';
-
 export const LAYER_NON_MOVING = 0;
 export const LAYER_MOVING = 1;
 const NUM_OBJECT_LAYERS = 2;
@@ -15,6 +13,20 @@ export class JoltPhysicsWorld {
   }
 
   async init() {
+    try {
+      await Promise.race([
+        this._init(),
+        new Promise((_, reject) => setTimeout(() => reject(new Error('Jolt init timed out')), 8000))
+      ]);
+    } catch (err) {
+      console.warn('[physics] Jolt unavailable, falling back to lightweight physics:', err);
+      this.ready = false;
+    }
+  }
+
+  async _init() {
+    const mod = await import('./vendor/jolt/jolt-physics.wasm.js');
+    const initJolt = mod.default || mod;
     this.Jolt = await initJolt({
       locateFile: (path) => `./js/vendor/jolt/${path}`
     });
@@ -51,6 +63,24 @@ export class JoltPhysicsWorld {
 
     // Static ground slab
     this.createStaticBox({ x: 0, y: -0.5, z: 0 }, { x: 60, y: 0.5, z: 60 });
+
+    // Smoke test: if any Jolt call below throws, init() catches it and the game
+    // falls back to the lightweight non-Jolt animations instead of breaking mid-fight.
+    const fakeMesh = {
+      quaternion: { set() {} },
+      position: { set() {} },
+      translateY() {}
+    };
+    const probe = this.createDynamicBox(
+      fakeMesh,
+      { x: 0.1, y: 0.1, z: 0.1 },
+      { x: 0, y: 5, z: 0 },
+      { x: 0, y: 0, z: 0 },
+      { x: 0, y: 0, z: 0 },
+      { mass: 1 }
+    );
+    this._step(1 / 60, null);
+    this.removeEntry(probe, null);
     this.ready = true;
   }
 
@@ -195,6 +225,15 @@ export class JoltPhysicsWorld {
 
   step(dt, scene) {
     if (!this.ready) return;
+    try {
+      this._step(dt, scene);
+    } catch (err) {
+      console.warn('[physics] step failed, disabling Jolt:', err);
+      this.ready = false;
+    }
+  }
+
+  _step(dt, scene) {
     const steps = dt > 1 / 55 ? 2 : 1;
     this.joltInterface.Step(dt, steps);
 

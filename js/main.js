@@ -604,9 +604,14 @@ function throwFlashbang() {
   mesh.position.copy(startPos);
   scene.add(mesh);
   const vel = fwd.multiplyScalar(15).add(new THREE.Vector3(0, 3.6, 0));
-  const physEntry = physics.ready
-    ? physics.createDynamicSphere(mesh, 0.09, startPos, vel, { mass: 0.5, restitution: 0.55, friction: 0.5 })
-    : null;
+  let physEntry = null;
+  if (physics.ready) {
+    try {
+      physEntry = physics.createDynamicSphere(mesh, 0.09, startPos, vel, { mass: 0.5, restitution: 0.55, friction: 0.5 });
+    } catch (err) {
+      console.warn('[physics] flashbang body failed, using fallback arc:', err);
+    }
+  }
   activeFlashbangs.push({ mesh, vel, physEntry, timer: 1.05 });
 }
 
