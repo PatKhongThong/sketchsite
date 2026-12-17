@@ -3,14 +3,18 @@ import * as THREE from 'three';
 const MAX_DECALS = 50;
 
 export class VFXManager {
-  constructor(scene) {
+  constructor(scene, physics = null) {
     this.scene = scene;
+    this.physics = physics;
     this.tracers = [];
     this.casings = [];
     this.sparks = [];
     this.flashes = [];
     this.smokes = [];
     this.decals = [];
+
+    this.woodDebrisGeo = new THREE.BoxGeometry(0.28, 0.05, 0.14);
+    this.woodDebrisMat = new THREE.MeshStandardMaterial({ color: 0x8c5e32, roughness: 0.8 });
 
     this.tracerGeo = new THREE.CylinderGeometry(0.005, 0.005, 2.4, 6);
     this.tracerGeo.rotateX(Math.PI / 2);
@@ -118,17 +122,64 @@ export class VFXManager {
       .addScaledVector(rightVec, 2.8 + Math.random() * 1.2)
       .addScaledVector(upVec, 2.6 + Math.random() * 1.0)
       .addScaledVector(forwardVec, -0.5 + Math.random() * 0.7);
+    const ang = {
+      x: (Math.random() - 0.5) * 32,
+      y: (Math.random() - 0.5) * 32,
+      z: (Math.random() - 0.5) * 32
+    };
+
+    if (this.physics && this.physics.ready) {
+      this.physics.createDynamicBox(
+        mesh,
+        { x: 0.008, y: 0.008, z: 0.024 },
+        worldPos,
+        vel,
+        ang,
+        { mass: 0.02, restitution: 0.45, friction: 0.5, life: 3.0 }
+      );
+      return;
+    }
 
     this.casings.push({
       mesh,
       vel,
-      angVel: new THREE.Vector3(
-        (Math.random() - 0.5) * 36,
-        (Math.random() - 0.5) * 36,
-        (Math.random() - 0.5) * 36
-      ),
+      angVel: new THREE.Vector3(ang.x, ang.y, ang.z),
       life: 3.5
     });
+  }
+
+  spawnWoodDebris(pos) {
+    for (let i = 0; i < 8; i++) {
+      const mesh = new THREE.Mesh(this.woodDebrisGeo, this.woodDebrisMat);
+      const p = {
+        x: pos.x + (Math.random() - 0.5) * 1.4,
+        y: pos.y + (Math.random() - 0.5) * 1.2,
+        z: pos.z + (Math.random() - 0.5) * 0.2
+      };
+      mesh.position.set(p.x, p.y, p.z);
+      mesh.castShadow = true;
+      this.scene.add(mesh);
+      const vel = {
+        x: (Math.random() - 0.5) * 8,
+        y: 2 + Math.random() * 5,
+        z: (Math.random() - 0.5) * 8
+      };
+      const ang = {
+        x: (Math.random() - 0.5) * 18,
+        y: (Math.random() - 0.5) * 18,
+        z: (Math.random() - 0.5) * 18
+      };
+      if (this.physics && this.physics.ready) {
+        this.physics.createDynamicBox(
+          mesh,
+          { x: 0.14, y: 0.025, z: 0.07 },
+          p,
+          vel,
+          ang,
+          { mass: 1.5, restitution: 0.35, friction: 0.65, life: 3.5 }
+        );
+      }
+    }
   }
 
   spawnImpactDecal(point, normal) {

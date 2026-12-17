@@ -11,6 +11,7 @@ import { WeaponManager, ATTACHMENT_OPTIONS, WEAPON_CONFIGS } from './weapons.js'
 import { VFXManager } from './vfx.js';
 import { EnemyManager } from './targets.js';
 import { SoundEngine } from './audio.js';
+import { JoltPhysicsWorld } from './physics.js';
 
 const container = document.getElementById('game-container');
 const menuOverlay = document.getElementById('menu-overlay');
@@ -167,10 +168,11 @@ scene.add(laserLine);
 const colliders = [];
 const envHitMeshes = [floor];
 
+const physics = new JoltPhysicsWorld();
 const player = new PlayerController(camera, colliders);
 const weapons = new WeaponManager(camera);
-const vfx = new VFXManager(scene);
-const enemies = new EnemyManager(scene);
+const vfx = new VFXManager(scene, physics);
+const enemies = new EnemyManager(scene, physics);
 const sound = new SoundEngine();
 
 function applySettings(fromNum = false) {
@@ -369,20 +371,42 @@ function updateCalloutLines() {
   calloutSvg.innerHTML = svgHtml;
 }
 
-function placeScultaProp(template, x, z, rotY = 0, scale = 1, addCollider = true) {
+function placeScultaProp(template, x, z, rotY = 0, scale = 1, addCollider = true, isDynamic = false, mass = 60) {
   const obj = template.clone();
   obj.position.set(x, 0, z);
   obj.rotation.y = rotY;
   obj.scale.setScalar(scale);
   scene.add(obj);
   obj.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(obj);
+  const size = new THREE.Vector3();
+  const center = new THREE.Vector3();
+  box.getSize(size);
+  box.getCenter(center);
+
   if (addCollider) {
-    colliders.push(new THREE.Box3().setFromObject(obj));
+    colliders.push(box);
+  }
+  if (physics.ready) {
+    if (isDynamic) {
+      const entry = physics.createDynamicBox(
+        obj,
+        { x: size.x * 0.5, y: size.y * 0.5, z: size.z * 0.5 },
+        center,
+        { x: 0, y: 0, z: 0 },
+        { x: 0, y: 0, z: 0 },
+        { mass, restitution: 0.25, friction: 0.7, quat: obj.quaternion, meshOffset: { x: 0, y: -size.y * 0.5, z: 0 } }
+      );
+      obj.traverse((o) => { if (o.isMesh) o.userData.dynBody = entry; });
+    } else if (addCollider) {
+      physics.createStaticBox(center, { x: size.x * 0.5, y: size.y * 0.5, z: size.z * 0.5 }, rotY);
+    }
   }
   obj.traverse((o) => { if (o.isMesh) envHitMeshes.push(o); });
 }
 
 async function buildArenaAndLoad() {
+  await physics.init();
   const gltfLoader = new GLTFLoader();
   const [barrierGltf, wallGltf, crateGltf, treeGltf, flashGltf, barrelGltf, woodGltf, sandbagGltf, rackGltf, dummyGltf] = await Promise.all([
     gltfLoader.loadAsync('assets/models/barrier.glb'),
@@ -427,7 +451,7 @@ async function buildArenaAndLoad() {
     { x: 11, z: -17, r: -0.25 },
     { x: 0, z: -31, r: 0.4 }
   ];
-  for (const c of crateSpots) placeScultaProp(crateGltf.scene, c.x, c.z, c.r);
+  for (const c of crateSpots) placeScultaProp(crateGltf.scene, c.x, c.z, c.r, 1, true, true, 90);
 
   const barrierSpots = [
     { x: -6, z: 7, r: 0 },
@@ -502,7 +526,7 @@ async function buildArenaAndLoad() {
     placeScultaProp(rackGltf.scene, sr.x, sr.z, sr.r);
   }
   for (const td of [{ x: -16, z: 4, r: 0.25 }, { x: 16, z: 4, r: -0.25 }, { x: -16, z: -28, r: 0.1 }, { x: 16, z: -28, r: -0.1 }]) {
-    placeScultaProp(dummyGltf.scene, td.x, td.z, td.r);
+    placeScultaProp(dummyGltf.scene, td.x, td.z, td.r, 1, true, true, 45);
   }
 
   await Promise.all([weapons.loadAll(), enemies.loadAssets()]);
@@ -576,10 +600,14 @@ function throwFlashbang() {
   const mesh = flashTemplate.clone();
   mesh.scale.setScalar(1.6);
   const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
-  mesh.position.copy(camera.position).addScaledVector(fwd, 0.6);
+  const startPos = camera.position.clone().addScaledVector(fwd, 0.6);
+  mesh.position.copy(startPos);
   scene.add(mesh);
-  const vel = fwd.multiplyScalar(14).add(new THREE.Vector3(0, 3.5, 0));
-  activeFlashbangs.push({ mesh, vel, timer: 1.05 });
+  const vel = fwd.multiplyScalar(15).add(new THREE.Vector3(0, 3.6, 0));
+  const physEntry = physics.ready
+    ? physics.createDynamicSphere(mesh, 0.09, startPos, vel, { mass: 0.5, restitution: 0.55, friction: 0.5 })
+    : null;
+  activeFlashbangs.push({ mesh, vel, physEntry, timer: 1.05 });
 }
 
 const raycaster = new THREE.Raycaster();
@@ -625,6 +653,7 @@ function breakWoodBarricade(wRef) {
     if (eIdx !== -1) envHitMeshes.splice(eIdx, 1);
   }
   sound.playWoodShatter();
+  vfx.spawnWoodDebris(wRef.pos);
   vfx.spawnImpactSparks(wRef.pos, new THREE.Vector3(0, 1, 0), false);
 }
 
@@ -640,6 +669,7 @@ function detonateBarrel(bRef) {
   }
 
   sound.playExplosion();
+  physics.applyExplosionImpulse(bRef.pos, 9.5, 720);
   vfx.spawnMuzzleFlash(bRef.pos.clone().add(new THREE.Vector3(0, 0.4, 0)));
   vfx.spawnImpactSparks(bRef.pos, new THREE.Vector3(0, 1, 0), false);
   vfx.spawnImpactSparks(bRef.pos, new THREE.Vector3(1, 0.6, 0), true);
@@ -715,7 +745,7 @@ function tryFire() {
         anyHit = true;
         const isHead = hit.object.userData.isHead;
         if (isHead) anyHead = true;
-        const res = enemies.damageEnemy(hit.object.userData.targetRef, w.cfg.damage, isHead);
+        const res = enemies.damageEnemy(hit.object.userData.targetRef, w.cfg.damage, isHead, dir);
         vfx.spawnImpactSparks(hit.point, normal, true);
 
         if (res.killed) {
@@ -732,6 +762,10 @@ function tryFire() {
         wRef.hp -= w.cfg.damage;
         if (wRef.hp <= 0) breakWoodBarricade(wRef);
       } else {
+        if (hit.object.userData.dynBody) {
+          const imp = dir.clone().multiplyScalar(w.cfg.damage * 2.2);
+          physics.applyImpulse(hit.object.userData.dynBody, imp, hit.point);
+        }
         vfx.spawnImpactSparks(hit.point, normal, false);
       }
     }
@@ -827,6 +861,7 @@ function animate() {
       wallTuckSmooth = THREE.MathUtils.lerp(wallTuckSmooth, targetTuck, 1 - Math.exp(-16 * dt));
 
       weapons.update(dt, rightMouseDown, player.speed, player.stance, player.leanAmount, wallTuckSmooth);
+      physics.step(worldDt, scene);
       enemies.update(worldDt, player.position, envHitMeshes, handleEnemyFire);
       vfx.update(worldDt);
 
@@ -869,23 +904,29 @@ function animate() {
 
       for (let i = activeFlashbangs.length - 1; i >= 0; i--) {
         const f = activeFlashbangs[i];
-        f.timer -= dt;
-        f.vel.y -= 18 * dt;
-        f.mesh.position.addScaledVector(f.vel, dt);
-        f.mesh.rotation.x += dt * 8;
-        f.mesh.rotation.z += dt * 6;
-        if (f.mesh.position.y <= 0.08) {
-          f.mesh.position.y = 0.08;
-          f.vel.y = Math.abs(f.vel.y) * 0.45;
-          f.vel.x *= 0.7;
-          f.vel.z *= 0.7;
+        f.timer -= worldDt;
+        if (!f.physEntry) {
+          f.vel.y -= 18 * worldDt;
+          f.mesh.position.addScaledVector(f.vel, worldDt);
+          f.mesh.rotation.x += worldDt * 8;
+          f.mesh.rotation.z += worldDt * 6;
+          if (f.mesh.position.y <= 0.08) {
+            f.mesh.position.y = 0.08;
+            f.vel.y = Math.abs(f.vel.y) * 0.45;
+            f.vel.x *= 0.7;
+            f.vel.z *= 0.7;
+          }
         }
         if (f.timer <= 0) {
           enemies.stunNear(f.mesh.position, 12, 3.2);
           vfx.spawnMuzzleFlash(f.mesh.position.clone().add(new THREE.Vector3(0, 0.2, 0)));
           vfx.spawnImpactSparks(f.mesh.position, new THREE.Vector3(0, 1, 0), false);
           sound.playFlashbang();
-          scene.remove(f.mesh);
+          if (f.physEntry) {
+            physics.removeEntry(f.physEntry, scene);
+          } else {
+            scene.remove(f.mesh);
+          }
           activeFlashbangs.splice(i, 1);
         }
       }

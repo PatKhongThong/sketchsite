@@ -17,8 +17,9 @@ const SPAWN_SPOTS = [
 ];
 
 export class EnemyManager {
-  constructor(scene) {
+  constructor(scene, physics = null) {
     this.scene = scene;
+    this.physics = physics;
     this.loader = new GLTFLoader();
     this.template = null;
     this.enemies = [];
@@ -97,7 +98,7 @@ export class EnemyManager {
     this.enemies.push(enemy);
   }
 
-  damageEnemy(enemy, baseDamage, isHeadshot) {
+  damageEnemy(enemy, baseDamage, isHeadshot, hitDir = null) {
     const dmg = Math.round(baseDamage * (isHeadshot ? 3.0 : 1.0));
     enemy.hp -= dmg;
     enemy.flashTimer = 0.09;
@@ -105,7 +106,7 @@ export class EnemyManager {
     if (enemy.hp <= 0) {
       const pos = enemy.root.position.clone();
       const role = enemy.role;
-      this._beginFall(enemy, isHeadshot);
+      this._beginFall(enemy, isHeadshot, hitDir);
       return { killed: true, dmg, isHeadshot, pos, role };
     }
     return { killed: false, dmg, isHeadshot };
@@ -118,20 +119,59 @@ export class EnemyManager {
       const d = e.root.position.distanceTo(origin);
       if (d <= radius) {
         const falloff = 1 - (d / radius) * 0.65;
-        const res = this.damageEnemy(e, maxDamage * falloff, false);
+        const dir = new THREE.Vector3().subVectors(e.root.position, origin).normalize();
+        const res = this.damageEnemy(e, maxDamage * falloff, false, dir);
         if (res.killed) results.push(res);
       }
     }
     return results;
   }
 
-  _beginFall(enemy, isHeadshot) {
+  _beginFall(enemy, isHeadshot, hitDir = null) {
     for (const m of enemy.meshes) {
       const idx = this.hitMeshes.indexOf(m);
       if (idx !== -1) this.hitMeshes.splice(idx, 1);
     }
     const eIdx = this.enemies.indexOf(enemy);
     if (eIdx !== -1) this.enemies.splice(eIdx, 1);
+
+    if (this.physics && this.physics.ready) {
+      const s = enemy.baseScale;
+      const halfH = 0.85 * s;
+      const pos = {
+        x: enemy.root.position.x,
+        y: enemy.root.position.y + halfH,
+        z: enemy.root.position.z
+      };
+      const dir = hitDir ? hitDir.clone().normalize() : new THREE.Vector3(0, 0, -1);
+      const strength = isHeadshot ? 5.5 : 3.2;
+      const linVel = {
+        x: dir.x * strength,
+        y: 1.8 + Math.random() * 1.2,
+        z: dir.z * strength
+      };
+      const angVel = {
+        x: (Math.random() - 0.5) * 6 + dir.z * (isHeadshot ? 8 : 5),
+        y: (Math.random() - 0.5) * 4,
+        z: (Math.random() - 0.5) * 6 - dir.x * (isHeadshot ? 8 : 5)
+      };
+      this.physics.createDynamicBox(
+        enemy.root,
+        { x: 0.28 * s, y: halfH, z: 0.22 * s },
+        pos,
+        linVel,
+        angVel,
+        {
+          mass: 75,
+          restitution: 0.18,
+          friction: 0.75,
+          quat: enemy.root.quaternion,
+          meshOffset: { x: 0, y: -halfH, z: 0 },
+          life: 3.2
+        }
+      );
+      return;
+    }
 
     this.dyingEnemies.push({
       root: enemy.root,
