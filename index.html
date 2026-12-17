@@ -2,8 +2,15 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <link rel="icon" href="data:,">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f1923" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="BREACH" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" type="image/png" href="assets/icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="assets/icons/icon-192.png" />
   <title>BREACH PROTOCOL // Tactical FPS</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -63,6 +70,34 @@
       <span><b>SPACE</b> VAULT</span>
       <span><b>F</b> TAKEDOWN</span>
       <span><b>ESC</b> MENU</span>
+    </div>
+
+    <div id="touch-controls" class="hidden">
+      <div id="touch-move-zone">
+        <div id="touch-stick-base" class="touch-stick-base">
+          <div id="touch-stick-knob" class="touch-stick-knob"></div>
+        </div>
+      </div>
+      <div id="touch-look-zone"></div>
+
+      <button id="tbtn-menu" class="touch-btn touch-btn-sm" type="button">MENU</button>
+      <div class="touch-top-right">
+        <button id="tbtn-swap" class="touch-btn touch-btn-sm" type="button">SWAP</button>
+        <button id="tbtn-reload" class="touch-btn touch-btn-sm" type="button">RELOAD</button>
+        <button id="tbtn-flash" class="touch-btn touch-btn-sm" type="button">FLASH</button>
+      </div>
+
+      <div class="touch-lean-group">
+        <button id="tbtn-lean-l" class="touch-btn touch-btn-sm" type="button">Q</button>
+        <button id="tbtn-lean-r" class="touch-btn touch-btn-sm" type="button">E</button>
+      </div>
+
+      <div class="touch-action-cluster">
+        <button id="tbtn-ads" class="touch-btn touch-btn-md" type="button">ADS</button>
+        <button id="tbtn-jump" class="touch-btn touch-btn-md" type="button">JUMP</button>
+        <button id="tbtn-crouch" class="touch-btn touch-btn-md" type="button">CROUCH</button>
+        <button id="tbtn-fire" class="touch-btn touch-btn-fire" type="button">FIRE</button>
+      </div>
     </div>
   </div>
 

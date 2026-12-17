@@ -43,6 +43,10 @@ export class PlayerController {
 
     this.keys = {};
     this.adsFactor = 0;
+    this.touchMoveX = 0;
+    this.touchMoveY = 0;
+    this.touchSprint = false;
+    this.touchCrouch = false;
 
     this._bindEvents();
   }
@@ -79,6 +83,34 @@ export class PlayerController {
   resetInputs() {
     this.keys = {};
     this.jumpQueue = 0;
+    this.touchMoveX = 0;
+    this.touchMoveY = 0;
+    this.touchSprint = false;
+    this.touchCrouch = false;
+  }
+
+  addLookDelta(dx, dy) {
+    if (this.inSequence) return;
+    const baseSens = 0.0032 * this.sensitivity;
+    const sens = THREE.MathUtils.lerp(baseSens, baseSens * this.adsSensitivity, this.adsFactor);
+    this.yaw -= dx * sens;
+    this.pitch -= dy * sens;
+    this.pitch = THREE.MathUtils.clamp(this.pitch, -Math.PI * 0.47, Math.PI * 0.47);
+  }
+
+  triggerJump() {
+    this.jumpQueue = 0.14;
+  }
+
+  triggerCrouch(pressed) {
+    this.touchCrouch = pressed;
+    if (pressed && this.slideCooldown <= 0 && this.grounded && this.slideTimer <= 0 && this.speed > 5.0) {
+      this._startSlide();
+    }
+  }
+
+  toggleLeanDir(dir) {
+    this.leanDir = this.leanDir === dir ? 0 : dir;
   }
 
   _startSlide() {
@@ -91,6 +123,8 @@ export class PlayerController {
     if (this.keys['KeyS']) dir.sub(forward);
     if (this.keys['KeyD']) dir.add(right);
     if (this.keys['KeyA']) dir.sub(right);
+    if (Math.abs(this.touchMoveY) > 0.05) dir.addScaledVector(forward, this.touchMoveY);
+    if (Math.abs(this.touchMoveX) > 0.05) dir.addScaledVector(right, this.touchMoveX);
     if (dir.lengthSq() < 0.01) dir.copy(forward);
     dir.normalize();
     this.velocity.x = dir.x * 13.5;
@@ -197,8 +231,8 @@ export class PlayerController {
   update(dt, adsFactor, targetFov) {
     this.adsFactor = adsFactor;
 
-    const crouchHeld = this.keys['KeyC'] || this.keys['ControlLeft'];
-    const sprintHeld = (this.keys['ShiftLeft'] || this.keys['ShiftRight']) && !crouchHeld && adsFactor < 0.2;
+    const crouchHeld = this.keys['KeyC'] || this.keys['ControlLeft'] || this.touchCrouch;
+    const sprintHeld = (this.keys['ShiftLeft'] || this.keys['ShiftRight'] || this.touchSprint) && !crouchHeld && adsFactor < 0.2;
 
     if (this.slideTimer > 0) {
       this.slideTimer -= dt;
@@ -207,7 +241,7 @@ export class PlayerController {
     } else if (crouchHeld) {
       this.stance = 'CROUCH';
       this.targetEyeHeight = 1.05;
-    } else if (sprintHeld && (this.keys['KeyW'] || this.keys['KeyA'] || this.keys['KeyD'])) {
+    } else if (sprintHeld && (this.keys['KeyW'] || this.keys['KeyA'] || this.keys['KeyD'] || this.touchMoveY > 0.35)) {
       this.stance = 'SPRINT';
       this.targetEyeHeight = 1.68;
     } else {
@@ -224,7 +258,10 @@ export class PlayerController {
     if (this.keys['KeyS']) wish.sub(forward);
     if (this.keys['KeyD']) wish.add(right);
     if (this.keys['KeyA']) wish.sub(right);
-    if (wish.lengthSq() > 0) wish.normalize();
+    if (Math.abs(this.touchMoveY) > 0.05) wish.addScaledVector(forward, this.touchMoveY);
+    if (Math.abs(this.touchMoveX) > 0.05) wish.addScaledVector(right, this.touchMoveX);
+    if (wish.lengthSq() > 1) wish.normalize();
+    else if (wish.lengthSq() > 0 && (this.keys['KeyW'] || this.keys['KeyS'] || this.keys['KeyD'] || this.keys['KeyA'])) wish.normalize();
 
     let maxSpeed = 6.2;
     if (this.stance === 'SPRINT') maxSpeed = 9.4;

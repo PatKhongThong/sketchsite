@@ -28,6 +28,12 @@ const btnSettings = document.getElementById('btn-settings');
 const btnCloseSettings = document.getElementById('btn-close-settings');
 const settingsDrawer = document.getElementById('settings-drawer');
 const loadStatus = document.getElementById('load-status');
+
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js').catch(() => {});
+}
+const isTouchDevice = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
+if (isTouchDevice) document.body.classList.add('touch-mode');
 const scopeOverlay = document.getElementById('scope-overlay');
 const damageVignette = document.getElementById('damage-vignette');
 const crosshair = document.getElementById('crosshair');
@@ -272,6 +278,27 @@ window.addEventListener('mousemove', (e) => {
 window.addEventListener('mouseup', () => {
   draggingInspect = false;
 });
+
+menuOverlay.addEventListener('touchstart', (e) => {
+  if (e.target !== menuOverlay || e.touches.length !== 1) return;
+  draggingInspect = true;
+  lastPointerX = e.touches[0].clientX;
+  lastPointerY = e.touches[0].clientY;
+}, { passive: true });
+
+menuOverlay.addEventListener('touchmove', (e) => {
+  if (!draggingInspect || !weapons.inspectMode || e.touches.length !== 1) return;
+  const dx = e.touches[0].clientX - lastPointerX;
+  const dy = e.touches[0].clientY - lastPointerY;
+  lastPointerX = e.touches[0].clientX;
+  lastPointerY = e.touches[0].clientY;
+  weapons.inspectYaw += dx * 0.008;
+  weapons.inspectPitch = THREE.MathUtils.clamp(weapons.inspectPitch + dy * 0.006, -0.8, 0.8);
+}, { passive: true });
+
+menuOverlay.addEventListener('touchend', () => {
+  draggingInspect = false;
+}, { passive: true });
 
 menuOverlay.addEventListener('wheel', (e) => {
   if (!weapons.inspectMode || e.target !== menuOverlay) return;
@@ -605,38 +632,57 @@ buildArenaAndLoad().catch((err) => {
   loadStatus.style.color = '#ff4655';
 });
 
-btnPlay.addEventListener('click', () => {
-  if (!ready) return;
-  settingsDrawer.classList.add('hidden');
-  renderer.domElement.requestPointerLock();
-});
+let isTouchPlaying = false;
+const touchControlsEl = document.getElementById('touch-controls');
+const isPlayingActive = () => isTouchPlaying || document.pointerLockElement === renderer.domElement;
 
-document.addEventListener('pointerlockchange', () => {
-  const locked = document.pointerLockElement === renderer.domElement;
+function setPlayState(locked) {
   document.getElementById('hud').classList.toggle('hidden', !locked);
+  if (touchControlsEl) {
+    touchControlsEl.classList.toggle('hidden', !(locked && isTouchDevice));
+  }
   if (!locked) {
     record.textContent = `W${enemies.wave}  /  ${frags} KILLS  /  ${silentKills} GHOST  /  ${bestChain} BEST CHAIN  /  ${deaths} DEATHS`;
     btnPlay.textContent = 'RESUME';
   } else if (btnPlay.textContent === 'DEPLOY') {
-    announce('CROUCH BEHIND A GUARD   /   F TO DISABLE',3.5);
+    announce('CROUCH BEHIND A GUARD   /   F TO DISABLE', 3.5);
   }
   menuOverlay.classList.toggle('hidden', locked);
   if (ready) {
     weapons.holder.visible = !locked || !pulse.active;
     if (pulse.active) {
       pulse.hand.visible = false;
-      document.body.classList.toggle('cinematic',locked);
+      document.body.classList.toggle('cinematic', locked);
     }
     weapons.setInspectMode(!locked, editingWep);
   }
   if (!locked) {
+    isTouchPlaying = false;
     firePressed = mouseDown = rightMouseDown = false;
     player.resetInputs();
   }
+}
+
+btnPlay.addEventListener('click', () => {
+  if (!ready) return;
+  settingsDrawer.classList.add('hidden');
+  if (isTouchDevice) {
+    isTouchPlaying = true;
+    setPlayState(true);
+    document.documentElement.requestFullscreen?.().catch(() => {});
+    screen.orientation?.lock?.('landscape').catch(() => {});
+  } else {
+    renderer.domElement.requestPointerLock();
+  }
+});
+
+document.addEventListener('pointerlockchange', () => {
+  if (isTouchDevice && isTouchPlaying) return;
+  setPlayState(document.pointerLockElement === renderer.domElement);
 });
 
 window.addEventListener('mousedown', (e) => {
-  if (document.pointerLockElement !== renderer.domElement) return;
+  if (!isPlayingActive()) return;
   if (pulse.active || player.vault) return;
   if (e.button === 0) {
     firePressed = mouseDown = true;
@@ -653,7 +699,7 @@ window.addEventListener('mouseup', (e) => {
 window.addEventListener('contextmenu', (e) => e.preventDefault());
 
 window.addEventListener('keydown', (e) => {
-  if (document.pointerLockElement !== renderer.domElement) return;
+  if (!isPlayingActive()) return;
   if (pulse.active || player.vault) return;
   if (e.code === 'KeyF' && !e.repeat && pulse.start()) {
     firePressed = mouseDown = rightMouseDown = false;
@@ -674,6 +720,148 @@ window.addEventListener('keydown', (e) => {
     applySettings(false);
   }
 });
+
+if (touchControlsEl) {
+  const moveZone = document.getElementById('touch-move-zone');
+  const stickBase = document.getElementById('touch-stick-base');
+  const stickKnob = document.getElementById('touch-stick-knob');
+  const lookZone = document.getElementById('touch-look-zone');
+
+  let moveTouchId = null;
+  let stickCenter = { x: 0, y: 0 };
+  let stickMaxR = 44;
+
+  const updateStick = (clientX, clientY) => {
+    const dx = clientX - stickCenter.x;
+    const dy = clientY - stickCenter.y;
+    const dist = Math.hypot(dx, dy);
+    const clamped = Math.min(dist, stickMaxR);
+    const angle = Math.atan2(dy, dx);
+    const kx = Math.cos(angle) * clamped;
+    const ky = Math.sin(angle) * clamped;
+    stickKnob.style.transform = `translate(${kx}px, ${ky}px)`;
+    const nx = kx / stickMaxR;
+    const ny = -ky / stickMaxR;
+    player.touchMoveX = nx;
+    player.touchMoveY = ny;
+    player.touchSprint = ny > 0.72;
+  };
+
+  moveZone.addEventListener('touchstart', (e) => {
+    if (moveTouchId !== null) return;
+    const t = e.changedTouches[0];
+    moveTouchId = t.identifier;
+    const rect = stickBase.getBoundingClientRect();
+    stickCenter = { x: rect.left + rect.width * 0.5, y: rect.top + rect.height * 0.5 };
+    stickMaxR = rect.width * 0.4;
+    updateStick(t.clientX, t.clientY);
+  }, { passive: true });
+
+  moveZone.addEventListener('touchmove', (e) => {
+    for (const t of e.changedTouches) {
+      if (t.identifier === moveTouchId) {
+        updateStick(t.clientX, t.clientY);
+      }
+    }
+  }, { passive: true });
+
+  const endMoveTouch = (e) => {
+    for (const t of e.changedTouches) {
+      if (t.identifier === moveTouchId) {
+        moveTouchId = null;
+        stickKnob.style.transform = 'translate(0px, 0px)';
+        player.touchMoveX = 0;
+        player.touchMoveY = 0;
+        player.touchSprint = false;
+      }
+    }
+  };
+  moveZone.addEventListener('touchend', endMoveTouch, { passive: true });
+  moveZone.addEventListener('touchcancel', endMoveTouch, { passive: true });
+
+  let lookTouchId = null;
+  let lastLook = { x: 0, y: 0 };
+
+  lookZone.addEventListener('touchstart', (e) => {
+    if (lookTouchId !== null) return;
+    const t = e.changedTouches[0];
+    lookTouchId = t.identifier;
+    lastLook = { x: t.clientX, y: t.clientY };
+  }, { passive: true });
+
+  lookZone.addEventListener('touchmove', (e) => {
+    for (const t of e.changedTouches) {
+      if (t.identifier === lookTouchId) {
+        player.addLookDelta(t.clientX - lastLook.x, t.clientY - lastLook.y);
+        lastLook = { x: t.clientX, y: t.clientY };
+      }
+    }
+  }, { passive: true });
+
+  const endLookTouch = (e) => {
+    for (const t of e.changedTouches) {
+      if (t.identifier === lookTouchId) lookTouchId = null;
+    }
+  };
+  lookZone.addEventListener('touchend', endLookTouch, { passive: true });
+  lookZone.addEventListener('touchcancel', endLookTouch, { passive: true });
+
+  const bindTap = (id, onDown, onUp) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.addEventListener('touchstart', (e) => {
+      e.preventDefault();
+      el.classList.add('active');
+      onDown(el);
+    }, { passive: false });
+    if (onUp) {
+      const release = (e) => {
+        e.preventDefault();
+        el.classList.remove('active');
+        onUp(el);
+      };
+      el.addEventListener('touchend', release, { passive: false });
+      el.addEventListener('touchcancel', release, { passive: false });
+    } else {
+      el.addEventListener('touchend', () => el.classList.remove('active'), { passive: true });
+    }
+  };
+
+  bindTap('tbtn-fire', () => {
+    if (!pulse.active && !player.vault) firePressed = mouseDown = true;
+  }, () => {
+    mouseDown = false;
+  });
+
+  const adsBtn = document.getElementById('tbtn-ads');
+  adsBtn?.addEventListener('touchstart', (e) => {
+    e.preventDefault();
+    rightMouseDown = !rightMouseDown;
+    adsBtn.classList.toggle('active', rightMouseDown);
+  }, { passive: false });
+
+  bindTap('tbtn-swap', () => {
+    const next = weapons.activeSlot === weapons.primaryId ? weapons.secondaryId : weapons.primaryId;
+    weapons.switchTo(next);
+  });
+  bindTap('tbtn-reload', () => {
+    if (weapons.startReload()) sound.playReload();
+  });
+  bindTap('tbtn-flash', () => throwFlashbang());
+  bindTap('tbtn-jump', () => player.triggerJump());
+
+  const crouchBtn = document.getElementById('tbtn-crouch');
+  crouchBtn?.addEventListener('touchstart', (e) => {
+    e.preventDefault();
+    const next = !player.touchCrouch;
+    player.triggerCrouch(next);
+    crouchBtn.classList.toggle('active', next);
+  }, { passive: false });
+
+  bindTap('tbtn-lean-l', () => player.toggleLeanDir(-1));
+  bindTap('tbtn-lean-r', () => player.toggleLeanDir(1));
+  bindTap('tbtn-menu', () => setPlayState(false));
+}
 
 function throwFlashbang() {
   if (flashbangs <= 0 || !flashTemplate) return;
