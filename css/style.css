@@ -54,22 +54,22 @@ html, body {
 
 #controls-bar {
   position: absolute;
-  bottom: 16px;
+  bottom: 4px;
   left: 50%;
   transform: translateX(-50%);
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  white-space: nowrap;
   justify-content: center;
-  gap: 14px;
-  padding: 6px 18px;
-  background: rgba(15, 25, 35, 0.58);
-  border-bottom: 2px solid var(--val-red);
-  clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
+  gap: 12px;
+  padding: 2px 14px;
+  background: rgba(10, 16, 24, 0.42);
+  border-bottom: 1px solid rgba(255, 70, 85, 0.7);
   font-family: var(--font-ui);
-  font-size: 12px;
+  font-size: 10px;
   font-weight: 600;
   letter-spacing: 0.1em;
-  color: rgba(236, 232, 225, 0.78);
+  color: rgba(236, 232, 225, 0.68);
 }
 
 #controls-bar b {

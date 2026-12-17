@@ -44,10 +44,42 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.08;
 container.appendChild(renderer.domElement);
 
-// Scene & Camera
+// Scene & SkyDome
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x0b1017);
-scene.fog = new THREE.FogExp2(0x0b1017, 0.015);
+scene.background = new THREE.Color(0x131d2b);
+scene.fog = new THREE.FogExp2(0x1a2636, 0.011);
+
+const skyGeo = new THREE.SphereGeometry(160, 24, 16);
+const skyMat = new THREE.ShaderMaterial({
+  side: THREE.BackSide,
+  depthWrite: false,
+  uniforms: {
+    topColor: { value: new THREE.Color(0x0b1524) },
+    midColor: { value: new THREE.Color(0x283c52) },
+    bottomColor: { value: new THREE.Color(0xa66238) }
+  },
+  vertexShader: `
+    varying vec3 vWorldPos;
+    void main() {
+      vec4 wp = modelMatrix * vec4(position, 1.0);
+      vWorldPos = wp.xyz;
+      gl_Position = projectionMatrix * viewMatrix * wp;
+    }
+  `,
+  fragmentShader: `
+    uniform vec3 topColor;
+    uniform vec3 midColor;
+    uniform vec3 bottomColor;
+    varying vec3 vWorldPos;
+    void main() {
+      float h = normalize(vWorldPos).y;
+      vec3 col = mix(midColor, topColor, smoothstep(0.0, 0.55, max(h, 0.0)));
+      col = mix(bottomColor, col, smoothstep(-0.08, 0.18, h));
+      gl_FragColor = vec4(col, 1.0);
+    }
+  `
+});
+scene.add(new THREE.Mesh(skyGeo, skyMat));
 
 const camera = new THREE.PerspectiveCamera(80, window.innerWidth / window.innerHeight, 0.04, 200);
 scene.add(camera);
@@ -66,39 +98,107 @@ const bloomPass = new UnrealBloomPass(
 composer.addPass(bloomPass);
 composer.addPass(new OutputPass());
 
-// Tactical Killhouse Lighting
-scene.add(new THREE.HemisphereLight(0xb8cde8, 0x222730, 0.65));
+// Tactical Golden-Hour + Overhead Floodlight Lighting
+scene.add(new THREE.HemisphereLight(0xc2d8f0, 0x2b303a, 0.85));
 
-const sunLight = new THREE.DirectionalLight(0xfff0d6, 2.2);
-sunLight.position.set(18, 28, 16);
+const sunLight = new THREE.DirectionalLight(0xffd7a3, 3.0);
+sunLight.position.set(24, 30, 18);
 sunLight.castShadow = true;
 sunLight.shadow.mapSize.set(2048, 2048);
 sunLight.shadow.camera.near = 2;
-sunLight.shadow.camera.far = 95;
-sunLight.shadow.camera.left = -35;
-sunLight.shadow.camera.right = 35;
-sunLight.shadow.camera.top = 45;
-sunLight.shadow.camera.bottom = -45;
+sunLight.shadow.camera.far = 105;
+sunLight.shadow.camera.left = -38;
+sunLight.shadow.camera.right = 38;
+sunLight.shadow.camera.top = 48;
+sunLight.shadow.camera.bottom = -48;
 sunLight.shadow.bias = -0.0005;
 scene.add(sunLight);
 
+// Overhead Killhouse Light Rigs
+const fixtureGeo = new THREE.BoxGeometry(2.6, 0.12, 0.45);
+const fixtureMat = new THREE.MeshBasicMaterial({ color: 0xe6f2ff });
 for (const lz of [8, -6, -20, -34]) {
-  const pl = new THREE.PointLight(0xd8e8ff, 12, 26, 1.8);
-  pl.position.set(0, 5.2, lz);
+  const pl = new THREE.PointLight(0xdcebff, 16, 28, 1.6);
+  pl.position.set(0, 5.4, lz);
   scene.add(pl);
+  const fix = new THREE.Mesh(fixtureGeo, fixtureMat);
+  fix.position.set(0, 5.6, lz);
+  scene.add(fix);
+}
+
+// Procedural Tiled Concrete Floor with Tactical Breach Markings
+function createFloorTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 512;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#242b35';
+  ctx.fillRect(0, 0, 512, 512);
+
+  // Subtle concrete noise
+  for (let i = 0; i < 4000; i++) {
+    const v = 32 + Math.floor(Math.random() * 18);
+    ctx.fillStyle = `rgb(${v},${v + 4},${v + 10})`;
+    ctx.fillRect(Math.random() * 512, Math.random() * 512, 3, 3);
+  }
+
+  // Expansion joint lines
+  ctx.strokeStyle = '#171c24';
+  ctx.lineWidth = 4;
+  ctx.strokeRect(0, 0, 512, 512);
+  ctx.beginPath();
+  ctx.moveTo(256, 0); ctx.lineTo(256, 512);
+  ctx.moveTo(0, 256); ctx.lineTo(512, 256);
+  ctx.stroke();
+
+  // Tactical hazard stripe edge
+  ctx.fillStyle = 'rgba(255, 180, 45, 0.22)';
+  ctx.fillRect(0, 0, 512, 10);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(14, 16);
+  tex.anisotropy = 8;
+  return tex;
 }
 
 const floor = new THREE.Mesh(
-  new THREE.PlaneGeometry(80, 90),
-  new THREE.MeshStandardMaterial({ color: 0x1c222b, roughness: 0.85, metalness: 0.1 })
+  new THREE.PlaneGeometry(90, 100),
+  new THREE.MeshStandardMaterial({
+    map: createFloorTexture(),
+    roughness: 0.78,
+    metalness: 0.12
+  })
 );
 floor.rotation.x = -Math.PI / 2;
 floor.receiveShadow = true;
 scene.add(floor);
 
-const grid = new THREE.GridHelper(80, 40, 0x344152, 0x222a35);
-grid.position.y = 0.01;
-scene.add(grid);
+// Floating Atmospheric Dust Motes
+const dustCount = 240;
+const dustPositions = new Float32Array(dustCount * 3);
+for (let i = 0; i < dustCount; i++) {
+  dustPositions[i * 3] = (Math.random() - 0.5) * 44;
+  dustPositions[i * 3 + 1] = 0.5 + Math.random() * 5.0;
+  dustPositions[i * 3 + 2] = -40 + Math.random() * 64;
+}
+const dustGeo = new THREE.BufferGeometry();
+dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPositions, 3));
+const dustPoints = new THREE.Points(
+  dustGeo,
+  new THREE.PointsMaterial({ color: 0xffe4b8, size: 0.05, transparent: true, opacity: 0.45 })
+);
+scene.add(dustPoints);
+
+// 3D Tactical Weapon Laser Beam
+const laserGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
+const laserLine = new THREE.Line(
+  laserGeo,
+  new THREE.LineBasicMaterial({ color: 0xff2a3c, transparent: true, opacity: 0.55 })
+);
+laserLine.frustumCulled = false;
+scene.add(laserLine);
 
 const colliders = [];
 const envHitMeshes = [floor];
@@ -412,6 +512,8 @@ function tryFire() {
 }
 
 function handleEnemyFire(origin, targetPos, dist) {
+  const dir = new THREE.Vector3().subVectors(targetPos, origin).normalize();
+  vfx.spawnMuzzleFlash(origin, dir);
   vfx.spawnTracer(origin, targetPos, true);
   const hitChance = Math.max(0.15, 0.52 - dist * 0.012 - (player.speed > 6 ? 0.18 : 0));
   if (Math.random() < hitChance) {
@@ -475,6 +577,28 @@ function animate() {
     weapons.update(dt, rightMouseDown, player.speed, player.stance, player.leanAmount, wallTuckSmooth);
     enemies.update(dt, player.position, envHitMeshes, handleEnemyFire);
     vfx.update(dt);
+
+    // Update 3D Tactical Laser Sight
+    const showLaser = !wCfg.isScoped && !weapons.isReloading && player.stance !== 'SPRINT' && wallTuckSmooth < 0.4;
+    laserLine.visible = showLaser;
+    if (showLaser) {
+      camera.updateMatrixWorld(true);
+      const laserStart = weapons.getWorldMuzzlePosition();
+      tuckRay.set(camera.position, _fwd);
+      tuckRay.far = 65;
+      const lHits = tuckRay.intersectObjects([...enemies.hitMeshes, ...envHitMeshes], false);
+      const laserEnd = lHits.length > 0 ? lHits[0].point : camera.position.clone().addScaledVector(_fwd, 65);
+      const posAttr = laserLine.geometry.attributes.position;
+      posAttr.setXYZ(0, laserStart.x, laserStart.y, laserStart.z);
+      posAttr.setXYZ(1, laserEnd.x, laserEnd.y, laserEnd.z);
+      posAttr.needsUpdate = true;
+      vfx.setLaserDot(laserEnd, lHits.length > 0);
+    } else {
+      vfx.setLaserDot(null, false);
+    }
+
+    // Drift atmospheric dust motes
+    dustPoints.rotation.y += dt * 0.012;
 
     for (let i = activeFlashbangs.length - 1; i >= 0; i--) {
       const f = activeFlashbangs[i];

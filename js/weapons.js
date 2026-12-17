@@ -182,6 +182,7 @@ export class WeaponManager {
     this.isReloading = false;
     this.recoilOffsetZ = 0;
     this.recoilRotX = 0;
+    this.drawAnim = 1.0;
     this.swayTime = 0;
   }
 
@@ -250,6 +251,7 @@ export class WeaponManager {
     this.isReloading = false;
     this.reloadTimer = 0;
     this.boltCycling = 0;
+    this.drawAnim = 1.0;
     this.activeId = id;
     this.weapons[id].root.visible = true;
     this._resetParts(this.weapons[id]);
@@ -369,6 +371,10 @@ export class WeaponManager {
       }
     }
 
+    if (this.drawAnim > 0) {
+      this.drawAnim = Math.max(0, this.drawAnim - dt * 4.5);
+    }
+
     this.recoilOffsetZ = THREE.MathUtils.lerp(this.recoilOffsetZ, 0, 1 - Math.exp(-16 * dt));
     this.recoilRotX = THREE.MathUtils.lerp(this.recoilRotX, 0, 1 - Math.exp(-16 * dt));
 
@@ -377,10 +383,11 @@ export class WeaponManager {
     const bobX = Math.cos(this.swayTime * 8) * 0.008 * bobScale;
     const bobY = Math.abs(Math.sin(this.swayTime * 8)) * 0.010 * bobScale;
     const breathY = Math.sin(this.swayTime * 1.8) * 0.0018 * (1 - this.adsFactor * 0.4);
+    const drawDrop = this.drawAnim * this.drawAnim * 0.22;
 
     this.holder.position.set(
       basePos.x + bobX,
-      basePos.y - bobY + breathY - (this.isReloading ? 0.05 : 0) + wallTuck * 0.04,
+      basePos.y - bobY + breathY - drawDrop - (this.isReloading ? 0.05 : 0) + wallTuck * 0.04,
       basePos.z + this.recoilOffsetZ + wallTuck * 0.16
     );
 
@@ -390,7 +397,7 @@ export class WeaponManager {
     const leanCantZ = -leanAmount * 0.14;
 
     this.holder.rotation.set(
-      this.recoilRotX + sprintRotX + wallTuck * 0.38,
+      this.recoilRotX + sprintRotX + wallTuck * 0.38 - drawDrop * 1.2,
       THREE.MathUtils.lerp(this.holder.rotation.y, sprintRotY, 1 - Math.exp(-12 * dt)),
       THREE.MathUtils.lerp(this.holder.rotation.z, reloadRotZ + leanCantZ, 1 - Math.exp(-14 * dt))
     );
