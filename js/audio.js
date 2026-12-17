@@ -57,6 +57,19 @@ export class SoundEngine {
     source.stop(now+duration);
   }
 
+  playPulse() {
+    this._transient(.17,2100,.35,0);
+    const ctx=this.ctx, now=ctx.currentTime;
+    const tone=ctx.createOscillator(), gain=ctx.createGain();
+    tone.frequency.setValueAtTime(740,now);
+    tone.frequency.exponentialRampToValueAtTime(54,now+.24);
+    gain.gain.setValueAtTime(.12,now);
+    gain.gain.exponentialRampToValueAtTime(.0001,now+.39);
+    tone.connect(gain).connect(this.master);
+    tone.start(now);
+    tone.stop(now+.4);
+  }
+
   playStep(stance) {
     this.leftStep = !this.leftStep;
     const level = stance === 'SPRINT' ? 0.31 : stance === 'CROUCH' ? 0.048 : 0.16;
@@ -67,11 +80,11 @@ export class SoundEngine {
     this._transient(0.21,4700-distance*75,0.52/(1+distance*0.1),pan);
   }
 
-  playGunshot(type = 'scar') {
+  playGunshot(type, isSuppressed) {
     this._ensure();
     const now = this.ctx.currentTime;
     const isAwp = type === 'awp';
-    const isSuppressed = type === 'mp5sd' || type === 'usps';
+
     const isShotgun = type === 'm4';
     const isDeagle = type === 'deagle';
     const isAk = type === 'ak47';
@@ -102,7 +115,7 @@ export class SoundEngine {
     crack.start(now);
 
     // 3. CQB indoor room echo / tail
-    const tailDur = isAwp ? 0.85 : isSuppressed ? 0.18 : 0.42;
+    const tailDur = isSuppressed ? 0.13 : isAwp ? 0.85 : 0.42;
     const tail = this.ctx.createBufferSource();
     tail.buffer = this._noiseBuffer(tailDur);
     const lp = this.ctx.createBiquadFilter();

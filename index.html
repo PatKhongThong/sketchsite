@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" href="data:,">
   <title>BREACH PROTOCOL // Tactical FPS</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -49,6 +50,8 @@
       <span class="hm-diag hm-2"></span>
     </div>
 
+    <div id="silent-action" hidden><kbd>F</kbd> SILENT TAKEDOWN</div>
+    <div id="intel"></div>
     <div id="controls-bar">
       <span><b>LMB</b> FIRE</span>
       <span><b>RMB</b> ADS</span>
@@ -57,7 +60,8 @@
       <span><b>G</b> FLASH</span>
       <span><b>Q / E</b> LEAN</span>
       <span><b>SHIFT+C</b> SLIDE</span>
-      <span><b>[ / ]</b> SENS</span>
+      <span><b>SPACE</b> VAULT</span>
+      <span><b>F</b> TAKEDOWN</span>
       <span><b>ESC</b> MENU</span>
     </div>
   </div>
@@ -70,16 +74,18 @@
     <!-- Top Arsenal Bar -->
     <div class="lobby-top">
       <div class="brand-block">
-        <span class="menu-tag">BREACH  /  PROTOCOL</span>
-        <h1 id="gunsmith-wep-name">FN SCAR-H</h1>
-        <span id="gunsmith-wep-cal" class="cal-tag">7.62×51mm NATO</span>
+        <span class="menu-tag">BREACH &nbsp; / &nbsp; NIGHT SHIFT</span>
+        <h1 id="gunsmith-wep-name">WISP / 9</h1>
+        <span id="gunsmith-wep-cal" class="cal-tag">PDW / FULL AUTO</span>
       </div>
 
       <div class="arsenal-selectors">
         <div class="arsenal-group">
           <span class="loadout-label">PRIMARY [1]</span>
           <div class="loadout-btns" id="primary-btns">
-            <button type="button" class="loadout-btn active" data-wep="scar">SCAR-H</button>
+            <button type="button" class="loadout-btn active" data-wep="wisp">WISP</button>
+            <button type="button" class="loadout-btn" data-wep="rook">ROOK</button>
+            <button type="button" class="loadout-btn" data-wep="scar">SCAR-H</button>
             <button type="button" class="loadout-btn" data-wep="ak47">AK-47M</button>
             <button type="button" class="loadout-btn" data-wep="mp5sd">MP5SD</button>
             <button type="button" class="loadout-btn" data-wep="p90">P90</button>
@@ -105,23 +111,28 @@
 
     <!-- Floating Attachment Callout Cards -->
     <div id="card-optic" class="callout-card pos-top-left">
-      <div class="callout-title">OPTIC // SCOPE</div>
+      <div class="callout-title">OPTIC</div>
       <div class="callout-btns" id="att-optic-btns"></div>
     </div>
 
     <div id="card-under" class="callout-card pos-bottom-left">
-      <div class="callout-title">UNDERBARREL // GRIP</div>
+      <div class="callout-title">GRIP</div>
       <div class="callout-btns" id="att-under-btns"></div>
     </div>
 
     <div id="card-rail" class="callout-card pos-top-right">
-      <div class="callout-title">SIDE // RAIL</div>
+      <div class="callout-title">RAIL</div>
       <div class="callout-btns" id="att-rail-btns"></div>
     </div>
 
+    <div id="card-barrel" class="callout-card">
+      <div class="callout-title">BARREL</div>
+      <div class="callout-btns" id="att-barrel-btns"></div>
+      <div id="barrel-note" role="status"></div>
+    </div>
     <!-- Live Weapon Stats Panel -->
     <div class="stats-card pos-bottom-right">
-      <div class="callout-title">BALLISTIC STATS</div>
+      <div class="callout-title">PERFORMANCE</div>
       <div class="stat-row"><span>DAMAGE</span><div class="stat-bar"><div id="stat-damage" class="stat-fill"></div></div><b id="val-stat-damage">0</b></div>
       <div class="stat-row"><span>FIRE RATE</span><div class="stat-bar"><div id="stat-firerate" class="stat-fill"></div></div><b id="val-stat-firerate">0</b></div>
       <div class="stat-row"><span>CONTROL</span><div class="stat-bar"><div id="stat-control" class="stat-fill"></div></div><b id="val-stat-control">0</b></div>
@@ -130,8 +141,8 @@
     </div>
 
     <div class="mission-strip">
-      <span class="mission-index">NT–04</span>
-      <div><strong>NORTH TERMINAL</strong><span id="run-record">SURVIVAL &nbsp; / &nbsp; HOLD THE YARD</span></div>
+      <span class="mission-index">N° 04</span>
+      <div><strong>NORTH TERMINAL</strong><span id="run-record">STAY QUIET &nbsp; / &nbsp; CLEAR THE YARD</span></div>
       <button class="sec-btn" type="button" id="reset-view">RESET VIEW</button>
     </div>
     <div class="inspect-hint">DRAG OR ARROWS TO ROTATE &nbsp; / &nbsp; SCROLL TO ZOOM &nbsp; / &nbsp; <span id="load-status" role="status">LOADING</span></div>

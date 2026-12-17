@@ -30,6 +30,11 @@ export class PlayerController {
     this.slideTimer = 0;
     this.grounded = true;
     this.landing = 0;
+    this.jumpQueue = 0;
+    this.slideCooldown = 0;
+    this.vault = null;
+    this.bank = 0;
+    this.inSequence = false;
     this.bobPhase = 0;
     this.bobAmp = 0;
 
@@ -44,7 +49,9 @@ export class PlayerController {
 
   _bindEvents() {
     window.addEventListener('keydown', (e) => {
+      if (this.inSequence || !document.pointerLockElement) return;
       this.keys[e.code] = true;
+      if (e.code === 'Space' && !e.repeat) this.jumpQueue = .15;
       if (!e.repeat && this.toggleLean && document.pointerLockElement !== null) {
         if (e.code === 'KeyQ') {
           this.leanDir = this.leanDir === -1 ? 0 : -1;
@@ -52,7 +59,7 @@ export class PlayerController {
           this.leanDir = this.leanDir === 1 ? 0 : 1;
         }
       }
-      if ((e.code === 'KeyC' || e.code === 'ControlLeft') && this.keys['ShiftLeft'] && this.grounded && this.slideTimer <= 0 && this.speed > 5.0) {
+      if ((e.code === 'KeyC' || e.code === 'ControlLeft') && !e.repeat && this.slideCooldown<=0 && this.keys['ShiftLeft'] && this.grounded && this.slideTimer <= 0 && this.speed > 5.0) {
         this._startSlide();
       }
     });
@@ -60,7 +67,7 @@ export class PlayerController {
       this.keys[e.code] = false;
     });
     document.addEventListener('mousemove', (e) => {
-      if (document.pointerLockElement === null) return;
+      if (this.inSequence || document.pointerLockElement === null) return;
       const baseSens = 0.0020 * this.sensitivity;
       const sens = THREE.MathUtils.lerp(baseSens, baseSens * this.adsSensitivity, this.adsFactor);
       this.yaw -= e.movementX * sens;
@@ -71,10 +78,12 @@ export class PlayerController {
 
   resetInputs() {
     this.keys = {};
+    this.jumpQueue = 0;
   }
 
   _startSlide() {
-    this.slideTimer = 0.52;
+    this.slideTimer = 0.61;
+    this.slideCooldown = .91;
     const forward = new THREE.Vector3(-Math.sin(this.yaw), 0, -Math.cos(this.yaw));
     const right = new THREE.Vector3(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
     const dir = new THREE.Vector3();
@@ -92,9 +101,97 @@ export class PlayerController {
     // Real vertical/horizontal climb + fast transient punch
     this.pitch = THREE.MathUtils.clamp(this.pitch + pitchKick * 0.65, -Math.PI * 0.47, Math.PI * 0.47);
     this.yaw += yawKick;
-    this.recoilRecoveryPitch += pitchKick * 0.35;
+    this.recoilRecoveryPitch += pitchKick * 0.65;
     this.punchPitch += pitchKick * 0.45;
     this.punchRoll += (Math.random() - 0.5) * pitchKick * 0.9;
+  }
+
+  // Check the whole crossing including a clear landing beyond the obstacle.
+  _tryVault(forward) {
+    const start = this.position.clone();
+    const point = new THREE.Vector3();
+    let height = 0;
+    for (let i=1; i<=37; i++) {
+      point.copy(start).addScaledVector(forward,i*.1);
+      if (Math.abs(point.x)>20.9 || point.z < -40.9 || point.z > 22.9) return false;
+      let occupied=false;
+      for (const box of this.colliders) {
+        const x = THREE.MathUtils.clamp(point.x,box.min.x,box.max.x);
+        const z = THREE.MathUtils.clamp(point.z,box.min.z,box.max.z);
+        if (Math.hypot(x-point.x,z-point.z)>.56) continue;
+        if (box.max.y>1.43 || box.max.y<.38) return false;
+        height=Math.max(height,box.max.y);
+        occupied=true;
+      }
+      if (!height && i>9) return false;
+      if (height && !occupied) {
+        this.vault={start,end:point.clone(),height,time:0,duration:.39+i*.009};
+        this.grounded=false;
+        this.slideTimer=0;
+        return true;
+      }
+    }
+    return false;
+  }
+
+  _move(dt,forward) {
+    this.slideCooldown=Math.max(0,this.slideCooldown-dt);
+    if (this.jumpQueue>0 && this.grounded) {
+      this.jumpQueue=0;
+      if (!this.keys.KeyW || !this._tryVault(forward)) {
+        this.velocity.y=6.35;
+        this.grounded=false;
+        this.slideTimer=0;
+      }
+    }
+    this.jumpQueue=Math.max(0,this.jumpQueue-dt);
+    if (this.vault) {
+      const v=this.vault;
+      const t=Math.min(1,(v.time+=dt)/v.duration);
+      const lift=THREE.MathUtils.smoothstep(t,0,.36)*(1-THREE.MathUtils.smoothstep(t,.65,1));
+      this.stance='VAULT';
+      this.position.lerpVectors(v.start,v.end,THREE.MathUtils.smoothstep(t,.08,.92));
+      this.position.y=(v.height+.08)*lift;
+      this.eyeHeight-=.48*lift*(1-Math.exp(-12*dt));
+      if (t===1) {
+        this.vault=null;
+        this.grounded=true;
+        this.landing=.105;
+        this.velocity.subVectors(v.end,v.start).normalize().multiplyScalar(4.4);
+      }
+      return;
+    }
+    this.landing *= Math.exp(-11 * dt);
+    this.velocity.y -= 20.0 * dt;
+    this.position.addScaledVector(this.velocity, dt);
+
+    if (this.position.y <= 0) {
+      if (!this.grounded) this.landing = Math.min(0.145,-this.velocity.y*0.016);
+      this.position.y = 0;
+      this.velocity.y = 0;
+      this.grounded = true;
+    }
+
+    this.position.x = THREE.MathUtils.clamp(this.position.x, -21, 21);
+    this.position.z = THREE.MathUtils.clamp(this.position.z, -41, 23);
+
+    const playerRadius = 0.55;
+    for (const box of this.colliders) {
+      const cx = THREE.MathUtils.clamp(this.position.x, box.min.x, box.max.x);
+      const cz = THREE.MathUtils.clamp(this.position.z, box.min.z, box.max.z);
+      const dx = this.position.x - cx;
+      const dz = this.position.z - cz;
+      const distSq = dx * dx + dz * dz;
+      if (distSq < playerRadius * playerRadius && this.position.y < box.max.y) {
+        const dist = Math.sqrt(distSq) || 0.001;
+        const overlap = playerRadius - dist;
+        this.position.x += (dx / dist) * overlap;
+        this.position.z += (dz / dist) * overlap;
+        const inward = Math.min(0,(this.velocity.x*dx + this.velocity.z*dz)/dist);
+        this.velocity.x -= inward*dx/dist;
+        this.velocity.z -= inward*dz/dist;
+      }
+    }
   }
 
   update(dt, adsFactor, targetFov) {
@@ -135,52 +232,18 @@ export class PlayerController {
     if (adsFactor > 0.3) maxSpeed = Math.min(maxSpeed, 3.6);
 
     if (this.slideTimer > 0) {
-      const drag = Math.exp(-2.8 * dt);
+      const steer=wish.dot(right);
+      this.velocity.addScaledVector(right,steer*dt*5.6);
+      const drag = Math.exp(-2.28 * dt);
       this.velocity.x *= drag;
       this.velocity.z *= drag;
     } else {
-      const accel = this.grounded ? 14.0 : 4.5;
+      const accel = !this.grounded ? 3.5 : wish.lengthSq()===0 ? 20 : this.stance==='SPRINT' ? 8.8 : 15;
       this.velocity.x = THREE.MathUtils.lerp(this.velocity.x, wish.x * maxSpeed, 1 - Math.exp(-accel * dt));
       this.velocity.z = THREE.MathUtils.lerp(this.velocity.z, wish.z * maxSpeed, 1 - Math.exp(-accel * dt));
     }
 
-    if (this.keys['Space'] && this.grounded) {
-      this.velocity.y = 6.8;
-      this.grounded = false;
-      this.slideTimer = 0;
-    }
-
-    this.landing *= Math.exp(-11 * dt);
-    this.velocity.y -= 20.0 * dt;
-    this.position.addScaledVector(this.velocity, dt);
-
-    if (this.position.y <= 0) {
-      if (!this.grounded) this.landing = Math.min(0.145,-this.velocity.y*0.016);
-      this.position.y = 0;
-      this.velocity.y = 0;
-      this.grounded = true;
-    }
-
-    this.position.x = THREE.MathUtils.clamp(this.position.x, -21, 21);
-    this.position.z = THREE.MathUtils.clamp(this.position.z, -41, 23);
-
-    const playerRadius = 0.55;
-    for (const box of this.colliders) {
-      const cx = THREE.MathUtils.clamp(this.position.x, box.min.x, box.max.x);
-      const cz = THREE.MathUtils.clamp(this.position.z, box.min.z, box.max.z);
-      const dx = this.position.x - cx;
-      const dz = this.position.z - cz;
-      const distSq = dx * dx + dz * dz;
-      if (distSq < playerRadius * playerRadius && this.position.y < box.max.y) {
-        const dist = Math.sqrt(distSq) || 0.001;
-        const overlap = playerRadius - dist;
-        this.position.x += (dx / dist) * overlap;
-        this.position.z += (dz / dist) * overlap;
-        const inward = Math.min(0,(this.velocity.x*dx + this.velocity.z*dz)/dist);
-        this.velocity.x -= inward*dx/dist;
-        this.velocity.z -= inward*dz/dist;
-      }
-    }
+    this._move(dt,forward);
 
     this.speed = Math.hypot(this.velocity.x, this.velocity.z);
 
@@ -195,9 +258,9 @@ export class PlayerController {
 
     // Head bob
     if (this.grounded && this.speed > 0.6 && this.slideTimer <= 0) {
-      const freq = this.stance === 'SPRINT' ? 12.5 : 8.5;
+      const freq = Math.min(13,this.speed*1.62);
       this.bobPhase += dt * freq;
-      const targetAmp = (this.stance === 'SPRINT' ? 0.05 : 0.024) * (1 - adsFactor * 0.85);
+      const targetAmp = (this.stance === 'SPRINT' ? 0.036 : 0.016) * (1 - adsFactor * 0.85);
       this.bobAmp = THREE.MathUtils.lerp(this.bobAmp, targetAmp, 1 - Math.exp(-10 * dt));
     } else {
       this.bobAmp = THREE.MathUtils.lerp(this.bobAmp, 0, 1 - Math.exp(-10 * dt));
@@ -221,8 +284,10 @@ export class PlayerController {
       this.position.z + leanOffset.z
     );
 
-    const slideRoll = this.slideTimer > 0 ? 0.08 : 0;
-    const roll = -this.leanAmount * 0.16 + slideRoll + this.punchRoll;
+    const slideRoll = .078*Math.sin(Math.PI*Math.max(0,this.slideTimer)/.61);
+    const strafe = this.velocity.dot(right);
+    this.bank = THREE.MathUtils.damp(this.bank,-.005*strafe*(1-adsFactor),10,dt);
+    const roll = -this.leanAmount * 0.16 + slideRoll + this.punchRoll + this.bank;
     const euler = new THREE.Euler(
       THREE.MathUtils.clamp(this.pitch + this.punchPitch, -Math.PI * 0.48, Math.PI * 0.48),
       this.yaw,

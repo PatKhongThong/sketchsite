@@ -1,3 +1,6 @@
+import { finishModel } from './surfaces.js';
+import { ViewHands } from './hands.js';
+import { configureArmory, buildBarrel } from './armory.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
@@ -428,6 +431,8 @@ export const WEAPON_CONFIGS = {
   }
 };
 
+configureArmory(WEAPON_CONFIGS, ATTACHMENT_OPTIONS);
+
 export class WeaponManager {
   constructor(camera) {
     this.camera = camera;
@@ -435,6 +440,8 @@ export class WeaponManager {
 
     this.holder = new THREE.Group();
     this.camera.add(this.holder);
+    this.hands=new ViewHands(this.holder);
+    this.sightPoint=new THREE.Vector3();
 
     // Weapon-mounted tactical flashlight
     this.flashlight = new THREE.SpotLight(0xfff4e0, 0, 42, Math.PI / 5.5, 0.45, 1.4);
@@ -446,14 +453,14 @@ export class WeaponManager {
 
     this.weapons = {};
     this.opticTemplates = {};
-    this.primaryId = 'scar';
+    this.primaryId = 'wisp';
     this.secondaryId = 'glock19';
-    this.activeId = 'scar';
+    this.activeId = 'wisp';
     this.adsFactor = 0;
 
     // Inspect / CS2 Gunsmith state
     this.inspectMode = false;
-    this.inspectWepId = 'scar';
+    this.inspectWepId = 'wisp';
     this.inspectYaw = -1.32;
     this.inspectPitch = 0.14;
     this.inspectZoom = 1.0;
@@ -462,6 +469,7 @@ export class WeaponManager {
     this.attachments = {};
     for (const [id, opts] of Object.entries(ATTACHMENT_OPTIONS)) {
       this.attachments[id] = {
+        barrel: opts.barrel[0].id,
         optic: opts.optic[0].id,
         underbarrel: opts.underbarrel[0].id,
         rail: opts.rail[0].id
@@ -487,6 +495,7 @@ export class WeaponManager {
     // Cloned Sculta optics with built-in glowing aiming reticles
     const eotech = this.opticTemplates.eotech.clone();
     const eoDot = new THREE.Mesh(new THREE.SphereGeometry(0.0010, 8, 8), redMat);
+    eoDot.layers.set(1);
     eoDot.position.set(0, 0.002, 0);
     eotech.add(eoDot);
     eotech.position.copy(cfg.mounts.optic);
@@ -494,6 +503,7 @@ export class WeaponManager {
 
     const acog = this.opticTemplates.acog.clone();
     const acDot = new THREE.Mesh(new THREE.SphereGeometry(0.0009, 8, 8), redMat);
+    acDot.layers.set(1);
     acDot.position.set(0, 0, 0.06);
     acog.add(acDot);
     acog.position.copy(cfg.mounts.optic);
@@ -501,6 +511,7 @@ export class WeaponManager {
 
     const reddot = this.opticTemplates.reddot.clone();
     const rdDot = new THREE.Mesh(new THREE.SphereGeometry(0.0010, 8, 8), redMat);
+    rdDot.layers.set(1);
     rdDot.position.set(0, 0.004, 0);
     reddot.add(rdDot);
     reddot.position.copy(cfg.mounts.optic);
@@ -508,6 +519,7 @@ export class WeaponManager {
 
     const scope = this.opticTemplates.scope.clone();
     const scDot = new THREE.Mesh(new THREE.SphereGeometry(0.0009, 8, 8), redMat);
+    scDot.layers.set(1);
     scDot.position.set(0, 0, 0.08);
     scope.add(scDot);
     scope.position.copy(cfg.mounts.optic);
@@ -550,7 +562,8 @@ export class WeaponManager {
       this.loader.loadAsync('assets/models/optic_eotech.glb'),
       this.loader.loadAsync('assets/models/optic_acog.glb'),
       this.loader.loadAsync('assets/models/optic_reddot.glb'),
-      this.loader.loadAsync('assets/models/optic_scope.glb')
+      this.loader.loadAsync('assets/models/optic_scope.glb'),
+      this.hands.load(this.loader).catch(e=>console.warn('View hands unavailable',e))
     ]);
     this.opticTemplates.eotech = eoG.scene;
     this.opticTemplates.acog = acG.scene;
@@ -561,6 +574,7 @@ export class WeaponManager {
     await Promise.all(entries.map(async ([id, cfg]) => {
       const gltf = await this.loader.loadAsync(cfg.modelPath);
       const root = gltf.scene;
+      finishModel(root,true);
       root.traverse((obj) => {
         if (obj.isMesh) {
           obj.castShadow = false;
@@ -601,7 +615,8 @@ export class WeaponManager {
           new THREE.SphereGeometry(0.0011, 8, 8),
           new THREE.MeshBasicMaterial({ color: 0xff3b30 })
         );
-        holoDot.position.copy(cfg.holoPos);
+        holoDot.layers.set(1);
+      holoDot.position.copy(cfg.holoPos);
         root.add(holoDot);
       }
 
@@ -614,13 +629,20 @@ export class WeaponManager {
       const bounds = new THREE.Box3().setFromObject(root);
       const center = bounds.getCenter(new THREE.Vector3());
       const extent = bounds.getSize(new THREE.Vector3()).length();
-      this.weapons[id] = { cfg, root, center, extent, parts, rest, holoDot, modules, ammo: cfg.magSize };
+      const barrels = {};
+      for (const mod of ATTACHMENT_OPTIONS[id].barrel) {
+        const model = buildBarrel(cfg,mod);
+        root.add(model);
+        barrels[mod.id] = model;
+      }
+      this.weapons[id] = { cfg, root, center, extent, barrels, parts, rest, holoDot, modules, ammo: cfg.magSize };
       this.applyAttachments(id);
     }));
   }
 
   setInspectMode(enabled, wepId = null) {
     if (enabled) {
+      this.hands.group.visible=false;
       this.holder.traverse(obj => obj.layers.enable(1));
     } else if (this.inspectMode) {
       this.holder.rotation.set(0,0,0);
@@ -636,7 +658,8 @@ export class WeaponManager {
   getInspectMountScreenPos(slotName, camera) {
     const w = this.weapons[this.inspectWepId];
     if (!w) return null;
-    const localPos = w.cfg.mounts[slotName];
+    const localPos = slotName === 'barrel' ? w.cfg.muzzleLocal.clone() : w.cfg.mounts[slotName];
+    if (slotName === 'barrel') localPos.z -= this.getStatsFor(w.cfg.id).barrel.length*0.6;
     if (!localPos) return null;
     this.holder.updateMatrixWorld(true);
     const worldPos = localPos.clone().applyMatrix4(w.root.matrixWorld);
@@ -657,6 +680,7 @@ export class WeaponManager {
     const w = this.weapons[wepId];
     if (!w) return;
     const sel = this.attachments[wepId];
+    for (const [key,model] of Object.entries(w.barrels)) model.visible = sel.barrel === key;
     const p = w.parts;
     const m = w.modules;
 
@@ -750,6 +774,19 @@ export class WeaponManager {
     return new THREE.Vector3(0, targetY, w.cfg.adsPos.z);
   }
 
+  alignSight() {
+    if (this.adsFactor<.3 || this.isReloading || this.inspectMode) return;
+    const cfg=this.active.cfg;
+    const axis=this.sightPoint.copy(cfg.mounts.optic);
+    axis.y=-this.getActiveAdsPos().y;
+    // Cancel the displacement of the local optical center after all animation,
+    // including roll about the bore and the camera-relative walking offset.
+    axis.applyQuaternion(this.holder.quaternion).add(this.holder.position);
+    const lock=THREE.MathUtils.smoothstep(this.adsFactor,.30,.72);
+    this.holder.position.x-=axis.x*lock;
+    this.holder.position.y-=axis.y*lock;
+  }
+
   getStatsFor(wepId) {
     const w = this.weapons[wepId];
     if (!w) return { damage: 40, rpm: 600, control: 70, mobility: 75, adsFov: 60, recoilMult: 1, adsSpeed: 1, hipMult: 1, laser: false, flashlight: false };
@@ -759,9 +796,10 @@ export class WeaponManager {
     const under = opts.underbarrel.find((o) => o.id === sel.underbarrel) || opts.underbarrel[0];
     const rail = opts.rail.find((o) => o.id === sel.rail) || opts.rail[0];
 
-    const recoilMult = under.recoilMult ?? 1.0;
-    const adsSpeed = under.adsSpeed ?? 1.0;
-    const hipMult = rail.hipMult ?? 1.0;
+    const barrel = opts.barrel.find(o=>o.id===sel.barrel) || opts.barrel[0];
+    const recoilMult = (under.recoilMult ?? 1.0)*(barrel.kick ?? 1);
+    const adsSpeed = (under.adsSpeed ?? 1.0)*(barrel.ads ?? 1);
+    const hipMult = (rail.hipMult ?? 1.0)*(barrel.spread ?? 1);
     const rawDmg = w.cfg.damage * (w.cfg.pellets || 1);
 
     return {
@@ -774,6 +812,7 @@ export class WeaponManager {
       recoilMult,
       adsSpeed,
       hipMult,
+      barrel,
       laser: !!rail.laser,
       flashlight: !!rail.flashlight
     };
@@ -849,7 +888,9 @@ export class WeaponManager {
 
   getWorldMuzzlePosition() {
     const w = this.active;
-    return w.cfg.muzzleLocal.clone().applyMatrix4(w.root.matrixWorld);
+    const point = w.cfg.muzzleLocal.clone();
+    point.z -= this.getActiveStats().barrel.length;
+    return point.applyMatrix4(w.root.matrixWorld);
   }
 
   getWorldEjectPosition() {
@@ -857,15 +898,18 @@ export class WeaponManager {
     return w.cfg.ejectLocal.clone().applyMatrix4(w.root.matrixWorld);
   }
 
-  update(dt, aiming, playerSpeed, stance, leanAmount = 0, wallTuck = 0) {
+  update(dt, aiming, playerSpeed, stance, leanAmount = 0, wallTuck = 0, fold = 0) {
     if (this.inspectMode) {
       const iw = this.weapons[this.inspectWepId];
       if (!iw) return;
       this.flashlight.intensity = 0;
       const usable = Math.max(0.44, 1 - 550/window.innerWidth);
-      const dist = iw.extent / Math.min(1.08, usable*this.camera.aspect*0.94);
+      const length = this.getStatsFor(this.inspectWepId).barrel.length;
+      const dist = (iw.extent+length) / Math.min(1.08, usable*this.camera.aspect*0.94);
       this.holder.rotation.set(this.inspectPitch, this.inspectYaw, 0, 'YXZ');
-      this.holder.position.copy(iw.center).applyQuaternion(this.holder.quaternion).negate();
+      this.holder.position.copy(iw.center);
+      this.holder.position.z -= length/2;
+      this.holder.position.applyQuaternion(this.holder.quaternion).negate();
       this.holder.position.z -= dist*this.inspectZoom;
       this.holder.position.y -= dist*0.035;
       return;
@@ -880,21 +924,22 @@ export class WeaponManager {
     this.swayTime += dt;
     if (this.fireTimer > 0) this.fireTimer -= dt;
 
-    const targetAds = (aiming && !this.isReloading && stance !== 'SPRINT') ? 1 : 0;
+    const targetAds = (aiming && !this.isReloading && stance !== 'SPRINT' && stance !== 'VAULT') ? 1 : 0;
     this.adsFactor = THREE.MathUtils.lerp(this.adsFactor, targetAds, 1 - Math.exp(-18 * stats.adsSpeed * dt));
 
     const selOptic = this.attachments[w.cfg.id]?.optic;
     const isMagnified = w.cfg.isScoped || selOptic === 'acog' || selOptic === 'scope';
     w.root.visible = isMagnified ? this.adsFactor < 0.72 : true;
 
+    let magDrop=0;
     if (this.isReloading) {
       this.reloadTimer -= dt;
       const p = 1 - Math.max(0, this.reloadTimer) / w.cfg.reloadTime;
 
-      let magDrop = 0;
-      if (p < 0.35) magDrop = p / 0.35;
+
+      if (p < 0.35) magDrop = THREE.MathUtils.smoothstep(p,.18,.35);
       else if (p < 0.55) magDrop = 1.0;
-      else if (p < 0.75) magDrop = 1.0 - (p - 0.55) / 0.20;
+      else if (p < 0.75) magDrop = 1.0 - THREE.MathUtils.smoothstep(p,.55,.72);
 
       if (w.parts.magazine) w.parts.magazine.position.y = w.rest.magazine.pos.y - magDrop * 0.24;
       if (w.parts.mag_base) w.parts.mag_base.position.y = w.rest.mag_base.pos.y - magDrop * 0.24;
@@ -951,7 +996,8 @@ export class WeaponManager {
     this.recoilRotX = THREE.MathUtils.lerp(this.recoilRotX, 0, 1 - Math.exp(-16 * dt));
 
     const basePos = new THREE.Vector3().lerpVectors(w.cfg.hipPos, this.getActiveAdsPos(), this.adsFactor);
-    const bobScale = Math.min(1, playerSpeed / 7) * (1 - this.adsFactor * 0.88);
+    const lock=THREE.MathUtils.smoothstep(this.adsFactor,.30,.72);
+    const bobScale = Math.min(1, playerSpeed / 7) * (1-lock);
     const bobX = Math.cos(this.swayTime * 8) * 0.008 * bobScale;
     const bobY = Math.abs(Math.sin(this.swayTime * 8)) * 0.010 * bobScale;
     const breathY = Math.sin(this.swayTime * 1.8) * 0.0018 * (1 - this.adsFactor * 0.4);
@@ -972,9 +1018,10 @@ export class WeaponManager {
     const leanCantZ = -leanAmount * 0.14;
 
     this.holder.rotation.set(
-      this.recoilRotX + reloadRotZ*0.35 + sprintRotX + wallTuck * 0.38 - drawDrop * 1.2,
-      THREE.MathUtils.lerp(this.holder.rotation.y, sprintRotY, 1 - Math.exp(-12 * dt)),
-      THREE.MathUtils.lerp(this.holder.rotation.z, reloadRotZ + leanCantZ, 1 - Math.exp(-14 * dt))
+      (this.recoilRotX + sprintRotX + wallTuck * 0.38 - drawDrop * 1.2)*(1-lock) + reloadRotZ*.35,
+      THREE.MathUtils.lerp(this.holder.rotation.y, sprintRotY, 1 - Math.exp(-12 * dt))*(1-lock),
+      THREE.MathUtils.lerp(this.holder.rotation.z, reloadRotZ + leanCantZ + fold*.83, 1 - Math.exp(-14 * dt))
     );
+    this.hands.pose(w,progress,magDrop,this.adsFactor);
   }
 }

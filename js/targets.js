@@ -1,3 +1,5 @@
+import { finishModel, contact } from './surfaces.js';
+import { Sentinel } from './sentinel.js';
 import { YardRoutes } from './navigation.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -25,6 +27,7 @@ export class EnemyManager {
     this.template = null;
     this.enemies = [];
     this.dyingEnemies = [];
+    this.disabled = [];
     this.hitMeshes = [];
     this.wave = 1;
     this.routes = new YardRoutes();
@@ -32,8 +35,9 @@ export class EnemyManager {
   }
 
   async loadAssets() {
-    const gltf = await this.loader.loadAsync('assets/models/operative.glb');
+    const gltf = await this.loader.loadAsync('assets/models/sentinel.glb');
     this.template = gltf.scene;
+    finishModel(this.template,true);
     this.template.traverse((obj) => {
       if (obj.isMesh) {
         obj.castShadow = true;
@@ -45,12 +49,16 @@ export class EnemyManager {
   spawnWave(waveNum) {
     this.wave = waveNum;
     const count = Math.min(SPAWN_SPOTS.length, 5 + waveNum * 2);
-    const shuffled = [...SPAWN_SPOTS].sort(() => Math.random() - 0.5);
+    const shuffled = SPAWN_SPOTS.filter(p=>waveNum!==1 || p.z<=-14).sort(() => Math.random() - 0.5);
     for (let i = 0; i < count; i++) {
       let role = 'rifleman';
       if (i % 3 === 1) role = 'rusher';
       if (i === 0 && waveNum >= 2) role = 'juggernaut';
-      this._spawnOperative(shuffled[i], role);
+      if (waveNum===1 && i===0) {
+        this._spawnOperative({x:0,z:6.8},'rifleman');
+        this.enemies[0].patrol = 0;
+        this.enemies[0].sentry = true;
+      } else this._spawnOperative(shuffled[i], role);
     }
   }
 
@@ -62,27 +70,18 @@ export class EnemyManager {
     this.scene.add(root);
 
     const maxHp = role === 'juggernaut'
-      ? 260 + this.wave * 30
+      ? 160 + Math.min(60,this.wave*8)
       : role === 'rusher'
-        ? 65 + this.wave * 10
-        : 90 + this.wave * 15;
+        ? 62 + Math.min(18,this.wave*3)
+        : 78 + Math.min(22,this.wave*3);
 
     const enemy = {
       root,
-      legs: ['left','right'].map(side => {
-        const hip = new THREE.Group();
-        hip.position.y = 0.83;
-        root.add(hip);
-        for (const part of ['leg','boot']) {
-          const mesh = root.getObjectByName(side+'_'+part);
-          if (mesh) {
-            hip.add(mesh);
-            mesh.position.y -= hip.position.y;
-          }
-        }
-        return hip;
-      }),
-      gait: 0, blocked: true, stride: new THREE.Vector3(),
+      rig: new Sentinel(root,role),
+      memory: root.position.clone(), searchRoute: new YardRoutes(),
+      alert: 0, suspicion: 0, scan: Math.random()*0.18, sees: false,
+      patrol: Math.random() * Math.PI * 2,
+      blocked: true, stride: new THREE.Vector3(),
       role,
       baseScale,
       hp: maxHp,
@@ -99,31 +98,41 @@ export class EnemyManager {
 
     root.traverse((obj) => {
       if (obj.isMesh) {
-        // Tint Juggernaut armor gold-bronze & Rusher visor bright orange
-        if (role === 'juggernaut' && obj.name === 'torso') {
-          obj.material = obj.material.clone();
-          obj.material.color.setHex(0x52452d);
-        }
         obj.userData.targetRef = enemy;
-        obj.userData.isHead = obj.name.startsWith('head_') || obj.name === 'visor_glow';
+        let parent = obj;
+        while (parent && parent !== root && parent.name !== 'head') parent = parent.parent;
+        obj.userData.isHead = parent?.name === 'head';
         this.hitMeshes.push(obj);
         enemy.meshes.push(obj);
       }
     });
 
+    enemy.shadow=contact(root,1.06,.85);
     this.enemies.push(enemy);
+  }
+
+  noise(origin, radius, clue=origin) {
+    for (const e of this.enemies) {
+      if (e.root.position.distanceToSquared(origin) > radius*radius) continue;
+      if (!e.sees) e.memory.copy(clue);
+      if (e.alert <= 0) e.fireCooldown = 0.62;
+      e.alert = Math.max(e.alert,5.5);
+    }
   }
 
   damageEnemy(enemy, baseDamage, isHeadshot, hitDir = null) {
     const dmg = Math.round(baseDamage * (isHeadshot ? 3.0 : 1.0));
+    const unseen = enemy.alert <= 0;
     enemy.hp -= dmg;
+    if (!enemy.sees && hitDir) enemy.memory.copy(enemy.root.position).addScaledVector(hitDir,-4);
+    enemy.alert = 6;
     enemy.flashTimer = 0.09;
 
     if (enemy.hp <= 0) {
       const pos = enemy.root.position.clone();
       const role = enemy.role;
       this._beginFall(enemy, isHeadshot, hitDir);
-      return { killed: true, dmg, isHeadshot, pos, role };
+      return { killed: true, unseen, dmg, isHeadshot, pos, role };
     }
     return { killed: false, dmg, isHeadshot };
   }
@@ -143,7 +152,8 @@ export class EnemyManager {
     return results;
   }
 
-  _beginFall(enemy, isHeadshot, hitDir = null) {
+  retire(enemy) {
+    enemy.shadow.removeFromParent();
     for (const m of enemy.meshes) {
       const idx = this.hitMeshes.indexOf(m);
       if (idx !== -1) this.hitMeshes.splice(idx, 1);
@@ -151,6 +161,10 @@ export class EnemyManager {
     const eIdx = this.enemies.indexOf(enemy);
     if (eIdx !== -1) this.enemies.splice(eIdx, 1);
 
+  }
+
+  _beginFall(enemy, isHeadshot, hitDir = null) {
+    this.retire(enemy);
     if (this.physics && this.physics.ready) {
       const s = enemy.baseScale;
       const halfH = 0.85 * s;
@@ -213,7 +227,7 @@ export class EnemyManager {
     for (const e of this.enemies) {
       if (e.stunTimer > 0) {
         e.stunTimer -= dt;
-        e.root.rotation.x = 0.17 + Math.sin(e.stunTimer * 9) * 0.045;
+        e.rig.update(e,dt,0,0,1,1);
         continue;
       }
 
@@ -223,10 +237,43 @@ export class EnemyManager {
 
       const pos = e.root.position;
       const rush = e.role === 'rusher';
+      e.alert = Math.max(0,e.alert-dt);
+      e.scan -= dt;
+      if (e.scan <= 0) {
+        e.scan = 0.17;
+        const forward = (-Math.sin(e.root.rotation.y)*dx-Math.cos(e.root.rotation.y)*dz)/distToPlayer;
+        const range = eyeHeight < 1.35 ? 13 : 22;
+        e.sees = false;
+        if (e.alert > 0 || (distToPlayer < 2.5 && eyeHeight>1.35) || (forward > 0.34 && distToPlayer < range)) {
+          const eye = new THREE.Vector3(pos.x,1.48*e.baseScale,pos.z);
+          const look = new THREE.Vector3(dx,playerPos.y+eyeHeight-eye.y,dz);
+          this.losRay.far = look.length();
+          this.losRay.set(eye,look.normalize());
+          e.sees = this.losRay.intersectObjects(envMeshes,false).length === 0;
+        }
+        e.blocked = !e.sees;
+      }
+      if (e.sees) {
+        e.memory.copy(playerPos);
+        e.suspicion += dt*(distToPlayer < 5 ? 5 : eyeHeight < 1.35 ? 0.95 : 1.9);
+        if (e.alert > 0 || e.suspicion >= 1) {
+          if (e.alert <= 0) e.fireCooldown = 0.38;
+          e.alert = 5;
+        }
+      } else e.suspicion = Math.max(0,e.suspicion-dt*1.6);
+      const awake = e.alert > 0;
       const advance = e.blocked || distToPlayer > (rush ? 4 : 14);
       e.strafePhase += dt * e.strafeSpeed;
       const step = e.stride;
-      if (advance) {
+      if (!awake) {
+        e.patrol += dt*0.59;
+        step.set(THREE.MathUtils.clamp(e.anchor.x+Math.sin(e.patrol)*2-pos.x,-1,1),0,
+          THREE.MathUtils.clamp(e.anchor.z+Math.cos(e.patrol)*1.35-pos.z,-1,1));
+      } else if (!e.sees) {
+        e.searchRoute.update(dt,e.memory,boxes);
+        if (Math.hypot(e.memory.x-pos.x,e.memory.z-pos.z)<1.2) step.set(0,0,0);
+        else e.searchRoute.steer(pos,step).multiplyScalar(rush ? 3.1 : 1.7);
+      } else if (advance) {
         this.routes.steer(pos,step).multiplyScalar(rush ? 4.35 : e.role === 'juggernaut' ? 1.55 : 2.45);
       } else {
         step.set(dz,0,-dx).normalize().multiplyScalar(Math.cos(e.strafePhase)*1.65);
@@ -243,18 +290,18 @@ export class EnemyManager {
       const x = pos.x, z = pos.z;
       this.routes.move(pos,step.multiplyScalar(dt));
       const travel = Math.hypot(pos.x-x,pos.z-z);
-      e.gait += travel*4.8;
-      const swing = Math.sin(e.gait)*Math.min(0.51,travel/Math.max(dt,0.001)*0.16);
-      e.legs[0].rotation.x = swing;
-      e.legs[1].rotation.x = -swing;
-      pos.y = Math.abs(swing)*0.05;
-      // Sculta exports the front of the character toward local -Z.
-      e.root.rotation.y = Math.atan2(-dx,-dz);
+      e.rig.update(e,dt,travel,dx,dz,playerPos.y+eyeHeight);
+      const patrolYaw=(e.sentry ? 0 : Math.PI)+Math.sin(e.patrol)*(e.sentry ? .65 : 1.35);
+      const searchYaw=Math.atan2(pos.x-e.memory.x,pos.z-e.memory.z)+.45*Math.sin(e.strafePhase*2);
+      const heading = e.sees ? Math.atan2(-dx,-dz) : awake ? searchYaw : patrolYaw;
+      const turn = heading-e.root.rotation.y;
+      e.root.rotation.y += Math.atan2(Math.sin(turn),Math.cos(turn))*(1-Math.exp(-10*dt));
       e.flashTimer = Math.max(0,e.flashTimer-dt);
       e.root.rotation.x = -e.flashTimer*1.3;
 
+      if (!awake) continue;
       e.fireCooldown -= dt;
-      if (e.fireCooldown <= 0) {
+      if (e.sees && e.fireCooldown <= 0) {
         const baseCd = e.role === 'juggernaut' ? 0.65 : e.role === 'rusher' ? 0.85 : 1.5;
         e.fireCooldown = Math.max(0.45, baseCd - this.wave * 0.08) + Math.random() * 0.55;
         const eyeOrigin = new THREE.Vector3(e.root.position.x, 1.48 * e.baseScale, e.root.position.z);
@@ -269,13 +316,22 @@ export class EnemyManager {
           const blocked = this.losRay.intersectObjects(envMeshes, false);
           e.blocked = blocked.length > 0;
           if (!e.blocked) {
+            this.noise(pos,12,e.memory);
             onEnemyFire(eyeOrigin, targetPos, dist);
-            e.root.rotation.x = -0.05;
+            e.rig.recoil = 1;
           }
         }
       }
     }
 
+    for (let i=this.disabled.length-1; i>=0; i--) {
+      const down=this.disabled[i];
+      down.life-=dt;
+      if (down.life<=0) {
+        this.scene.remove(down.root);
+        this.disabled.splice(i,1);
+      }
+    }
     for (let i = this.dyingEnemies.length - 1; i >= 0; i--) {
       const d = this.dyingEnemies[i];
       d.timer -= dt;
